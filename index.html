@@ -523,7 +523,7 @@ async function load(file){
 // ---- original song (reference) ----
 const SKEY='vc-songs';const songs=()=>{try{return JSON.parse(localStorage.getItem(SKEY)||'[]')}catch{return[]}};
 function saveSongs(a){try{localStorage.setItem(SKEY,JSON.stringify(a));return true}catch{return false}}
-function fillSongs(){const sel=$('songs'),a=songs();sel.innerHTML='';const o0=document.createElement('option');o0.value='';o0.textContent=a.length?'원곡 없이 분석':'저장된 원곡 없음';sel.appendChild(o0);
+function fillSongs(){const sel=$('songs'),a=songs();sel.innerHTML='';const o0=document.createElement('option');o0.value='';o0.textContent=a.length?'원곡 없이 분석':'저장된 원곡 없음 (녹음하면 여기 저장돼요)';sel.appendChild(o0);
   for(const x of a){const o=document.createElement('option');o.value=x.id;o.textContent=x.name;sel.appendChild(o)}sel.value=refId}
 function cmpLine(){const el=$('cmpSum');if(!C){el.textContent=ref?'원곡과 겹치는 부분을 찾지 못했어요. 같은 곡을 불렀는지 확인해 주세요.':'원곡을 넣으면 원곡과 다른 음을 구간별로 짚어드려요.';return}
   const k=C.shift===0?'원곡과 같은 키':`원곡보다 ${Math.abs(C.shift)}키 ${C.shift<0?'낮게':'높게'}`,o=C.oct<0?' · 한 옥타브 아래':C.oct>0?' · 한 옥타브 위':'';
@@ -531,22 +531,49 @@ function cmpLine(){const el=$('cmpSum');if(!C){el.textContent=ref?'원곡과 겹
 async function doCompare(quiet){C=null;if(!R||!R.ok||!ref)return;$('msg').textContent='원곡과 맞춰보는 중…';
   const c=await compareRef(T,R,ref,p=>$('prog').style.width=Math.round(p*100)+'%');C=c.n>=3&&c.matched>0.4?c:null;
   $('msg').textContent=C?`원곡과 비교 완료 · ${Math.round(C.acc*100)}% 일치`:'원곡과 겹치는 부분을 찾지 못했어요';if(!quiet){render();showTab('p-res')}}
-async function setRef(x,sr,label,b){$('pbar').hidden=false;$('msg').textContent='원곡 멜로디 뽑는 중…';
-  const r=await melodyFromMix(x,sr,p=>$('prog').style.width=Math.round(p*100)+'%');$('pbar').hidden=true;
-  const voiced=r.ms.filter(v=>!isNaN(v)).length;if(voiced<50){$('msg').textContent='원곡에서 멜로디를 찾지 못했어요. 소리를 더 크게 틀고 다시 녹음해 주세요.';return}
-  const nm=$('refTitle').value.trim()||label;$('refTitle').value='';
-  ref={id:'s'+Date.now(),name:nm,hop:r.hop,ms:r.ms,dur:r.dur};refId=ref.id;refBuf=b||null;
-  const a=songs().filter(s=>s.name!==nm);a.unshift({id:ref.id,name:nm,hop:r.hop,dur:r.dur,ms:r.ms.map(v=>isNaN(v)?null:Math.round(v*100)/100)});
-  const ok=saveSongs(a.slice(0,15));fillSongs();$('msg').textContent=ok?`원곡 "${nm}" 저장됨`:`원곡 "${nm}" 준비됨 (이 브라우저에는 저장 안 됨)`;
+// recordings of originals are kept in IndexedDB first (audio), then the melody; nothing is lost if analysis fails
+const idb=(()=>{let p;return()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('vc-coach',1);r.onupgradeneeded=()=>r.result.createObjectStore('refs',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))})();
+const idbTx=(mode,fn)=>idb().then(d=>new Promise((res,rej)=>{const t=d.transaction('refs',mode),st=t.objectStore('refs'),q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+const idbPut=o=>idbTx('readwrite',st=>st.put(o)).then(()=>true,()=>false);
+const idbAll=()=>idbTx('readonly',st=>st.getAll()).then(r=>r||[],()=>[]);
+const idbGet=id=>idbTx('readonly',st=>st.get(id)).then(r=>r,()=>null);
+const toI16=y=>{const o=new Int16Array(y.length);for(let i=0;i<y.length;i++)o[i]=Math.max(-32767,Math.min(32767,y[i]*32767));return o};
+const fromI16=p=>{const o=new Float32Array(p.length);for(let i=0;i<p.length;i++)o[i]=p[i]/32767;return o};
+const mkBuf=(x,sr)=>{try{ac=ac||new AudioContext();const b=ac.createBuffer(1,x.length,sr);b.copyToChannel(x,0);return b}catch{return null}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+async function setRef(x,sr,label,b,old){
+  const nm=old?old.name:($('refTitle').value.trim()||label);if(!old)$('refTitle').value='';
+  let rec=old;
+  if(!rec){const d=downsample(x,sr);rec={id:'s'+Date.now(),name:nm,sr:d.sr,pcm:toI16(d.y),pending:true,date:Date.now()};
+    const okA=await idbPut(rec);if(!okA)warn('이 브라우저가 저장을 막고 있어요(시크릿 모드 등). 분석은 하지만 앱을 닫으면 사라질 수 있어요.')}
+  const sel=$('songs');const tmp=document.createElement('option');tmp.value='';tmp.textContent=`"${nm}" 분석 중…`;sel.appendChild(tmp);tmp.selected=true;
+  $('pbar').hidden=false;$('msg').textContent=`원곡 "${nm}" 멜로디 뽑는 중…`;
+  let r;try{r=await melodyFromMix(x,sr,p=>$('prog').style.width=Math.round(p*100)+'%')}catch(e){$('pbar').hidden=true;tmp.remove();warn(`원곡 "${nm}" 분석 중 문제가 생겼어요. 소리는 저장돼 있어서 앱을 다시 열면 자동으로 다시 시도해요.`);return}
+  $('pbar').hidden=true;tmp.remove();
+  const voiced=r.ms.filter(v=>!isNaN(v)).length;
+  if(voiced<50)warn(`원곡 "${nm}"에서 멜로디가 거의 안 잡혔어요. 저장은 했지만, 비교가 부정확하면 소리를 더 크게 틀고 다시 녹음해 주세요.`);
+  const ms=r.ms.map(v=>isNaN(v)?null:Math.round(v*100)/100);
+  ref={id:rec.id,name:nm,hop:r.hop,ms:r.ms,dur:r.dur};refId=ref.id;refBuf=b||mkBuf(fromI16(rec.pcm),rec.sr);
+  await idbPut({...rec,pending:false,hop:r.hop,dur:r.dur,ms});
+  const a=songs().filter(s=>s.id!==rec.id&&s.name!==nm);a.unshift({id:rec.id,name:nm,hop:r.hop,dur:r.dur,ms});saveSongs(a.slice(0,15));fillSongs();
+  const st=$('refStat');st.hidden=false;st.textContent=`✓ "${nm}" 저장됨 · 이 기기의 이 주소(${location.host||'파일'})에 보관돼요`;
+  $('msg').textContent=`원곡 "${nm}" 저장됨`;
   if(R&&R.ok&&buf&&name!=='예시 (합성 음성)'){await doCompare(false)}else{$('recNote').textContent=`원곡 "${nm}" 준비 완료. 이제 "내 노래 녹음"으로 불러보세요.`;C=null;render()}}
 $('songs').onchange=async e=>{refId=e.target.value;const x=songs().find(s=>s.id===refId);
-  ref=x?{...x,ms:x.ms.map(v=>v==null?NaN:v)}:null;refBuf=null;if(R&&R.ok){if(ref)await doCompare(false);else{C=null;render()}}$('src').textContent=($('src').textContent.split(' · ')[0])+(ref?' · 원곡 비교':'')};
+  ref=x?{...x,ms:x.ms.map(v=>v==null?NaN:v)}:null;refBuf=null;if(x){const rec=await idbGet(x.id);if(rec&&rec.pcm)refBuf=mkBuf(fromI16(rec.pcm),rec.sr)}if(R&&R.ok){if(ref)await doCompare(false);else{C=null;render()}}$('src').textContent=($('src').textContent.split(' · ')[0])+(ref?' · 원곡 비교':'')};
 async function decode(file){ac=ac||new AudioContext();const b=await ac.decodeAudioData(await file.arrayBuffer());
   const max=Math.min(b.length,b.sampleRate*360),x=new Float32Array(max);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch);for(let i=0;i<max;i++)x[i]+=d[i]/b.numberOfChannels}return{b,x}}
 async function loadRef(file){try{$('msg').textContent='원곡 파일 여는 중…';const{b,x}=await decode(file);setStat('ref',b.duration,b);await setRef(x,b.sampleRate,file.name.replace(/\.[^.]+$/,''),b)}catch(e){$('msg').textContent='이 파일은 열 수 없어요. mp3, m4a, wav 파일로 다시 시도해 보세요.'}}
 $('refFile').onchange=e=>e.target.files[0]&&loadRef(e.target.files[0]);$('refCap').onchange=e=>e.target.files[0]&&loadRef(e.target.files[0]);
 $('refUp').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('refFile').click()}};
 fillSongs();
+// recover: melodies kept in IndexedDB but missing from the list, and recordings whose analysis never finished
+(async()=>{const all=await idbAll();if(!all.length)return;let a=songs(),add=0;
+  for(const r of all)if(r.ms&&!a.find(s=>s.id===r.id)){a.push({id:r.id,name:r.name,hop:r.hop,dur:r.dur,ms:r.ms});add++}
+  if(add){saveSongs(a.slice(0,15));fillSongs()}
+  const pend=all.filter(r=>r.pending&&r.pcm&&r.pcm.length);
+  for(const p of pend){warn(`저장이 끝나지 않았던 원곡 "${p.name}"을 복구하는 중이에요…`);const x=fromI16(p.pcm);await setRef(x,p.sr,p.name,mkBuf(x,p.sr),p);warn(`원곡 "${p.name}" 복구 완료!`)}
+  if(add&&!pend.length)warn(`저장된 원곡 ${add}곡을 다시 불러왔어요.`)})();
 
 function setStat(which,sec,b){const el=$(which==='ref'?'refStat':'meStat');el.hidden=false;el.textContent='';
   const t=document.createElement('span');t.textContent=`✓ ${which==='ref'?'원곡':'내 노래'} ${sec.toFixed(1)}초 녹음됨`;el.appendChild(t);
