@@ -61,6 +61,7 @@ button:disabled{opacity:.5;cursor:default}
 .tips p{margin:4px 0 0;font-size:15px}.tips em{font-style:normal;font-weight:600;color:var(--cor)}
 .coach{background:var(--plum);color:#f6eef7}.coach .out{white-space:pre-wrap;background:#ffffff12;border-radius:14px;padding:16px;min-height:80px;font-size:16px;margin:14px 0}
 .coach button{background:var(--yel);color:var(--plum);border-color:var(--yel)}
+.ask[hidden],.out[hidden]{display:none!important}
 .ask{display:flex;gap:10px;flex-wrap:wrap}.ask input{flex:1 1 240px;font:16px "Gothic A1",sans-serif;min-height:44px;border-radius:999px;border:0;padding:0 18px}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .note{font-size:13px;color:var(--mut)}details{margin-top:12px}
@@ -69,6 +70,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;b
 @media(prefers-reduced-motion:no-preference){.meter i,.bar i{transition:width .5s ease}}
 /* app layout: one screen, bottom tabs */
 .trace.grow[hidden],.live[hidden]{display:none!important}
+.na{display:grid;gap:10px;justify-items:start}.na p{margin:0;font-size:16px}.btn.big{display:inline-flex;align-items:center;text-decoration:none;background:var(--yel);color:var(--plum);border-color:var(--yel);min-height:52px;font-size:17px}.coach .ghost{color:#f6eef7}
 .warn{background:#ff5a4e;color:#fff;border-radius:12px;padding:10px 12px;font-size:15px;font-weight:600}
 .stat{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}.stat button{min-height:36px;padding:0 12px;font-size:14px}
 .recdot{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:22px;font-weight:800}.recdot i{width:14px;height:14px;border-radius:50%;background:#ff3b30;animation:blink 1s steps(2) infinite}
@@ -154,7 +156,9 @@ table.mini{font-size:14px}
  <h2>Claude 코치</h2>
  <div class="out grow" id="out">"코칭 받기"를 누르면 이번 녹음에 맞춘 피드백과 연습 계획을 말로 풀어드려요.</div>
  <div class="ask"><button id="coachBtn">코칭 받기</button><input id="q" placeholder="더 묻기 (예: 고음에서 목이 조여요)" aria-label="추가 질문"><button id="qBtn" disabled>질문</button></div>
- <p class="note" id="coachNa" hidden>이 화면에서는 Claude 코치를 쓸 수 없어요. claude.ai 링크 버전에서 이용해 주세요.</p>
+ <div class="na" id="coachNa" hidden><p>이 주소에서는 앱 안에서 바로 코칭을 못 받아요. 대신 아래 버튼을 누르면 이번 분석 결과가 담긴 채로 Claude 대화가 열려요. 거기서 보내기만 누르면 코칭을 받을 수 있어요.</p>
+  <a class="btn big" id="toClaude" href="https://claude.ai/new" target="_blank" rel="noopener">Claude에게 코칭 받기 ↗</a>
+  <button class="ghost" id="copyRes">분석 결과 복사하기</button><span id="copied" class="note"></span></div>
 </section>
 </main>
 <nav class="tabs" role="tablist">
@@ -268,7 +272,7 @@ async function run(x,sr,label,real){
   $('prog').style.width='100%';setTimeout(()=>$('pbar').hidden=true,400);
   $('src').textContent=label+(ref?' · 원곡 비교':'');$('msg').textContent=R.ok?`${fmt(R.dur)} 분석 완료 · 음 ${R.notes.length}개`:'';
   C=null;if(R.ok&&ref)await doCompare(true);
-  render();chat=[];$('out').textContent='버튼을 누르면 코칭이 시작돼요.';$('qBtn').disabled=true;if(real&&R.ok)saveHist();
+  render();chat=[];$('out').textContent='버튼을 누르면 코칭이 시작돼요.';$('qBtn').disabled=true;if(real&&R.ok)saveHist();if(!sample&&$('toClaude'))coachLink();
 }
 async function load(file){
   try{$('msg').textContent='파일 여는 중…';ac=ac||new AudioContext();
@@ -400,7 +404,12 @@ async function ask(msgs){$('coachBtn').disabled=$('qBtn').disabled=true;$('out')
 $('coachBtn').onclick=()=>R&&R.ok&&ask([{role:'user',content:SYS+'\n\n분석 결과:\n'+summary()}]);
 const qa=()=>{const v=$('q').value.trim();if(!v||!chat.length)return;$('q').value='';ask([...chat,{role:'user',content:v+'\n(같은 녹음 분석 결과를 바탕으로, 마크다운 기호 없이 답해줘)'}])};
 $('qBtn').onclick=qa;$('q').onkeydown=e=>{if(e.key==='Enter')qa()};
-const getS=async(n=0)=>{if(!window.claude){if(n<10)setTimeout(()=>getS(n+1),500);else naCoach();return}try{sample=await window.claude.use('sample')}catch{}if(!sample)naCoach()};const naCoach=()=>{$('coachNa').hidden=false;$('coachBtn').disabled=true;$('q').disabled=true};getS();
+const getS=async(n=0)=>{if(!window.claude){if(n<10)setTimeout(()=>getS(n+1),500);else naCoach();return}try{sample=await window.claude.use('sample')}catch{}if(!sample)naCoach()};const naCoach=()=>{if(sample)return;$('coachNa').hidden=false;document.querySelector('.coach .ask').hidden=true;$('out').hidden=true;coachLink()};
+const coachText=()=>R&&R.ok?SYS+'\n\n분석 결과:\n'+summary():'';
+function coachLink(){const t=coachText();$('toClaude').href='https://claude.ai/new?q='+encodeURIComponent(t)}
+$('toClaude').onclick=()=>{coachLink()};
+$('copyRes').onclick=async()=>{try{await navigator.clipboard.writeText(coachText());$('copied').textContent='복사했어요. Claude 대화창에 붙여넣으세요.'}catch{$('copied').textContent='복사가 막혔어요. 위 버튼을 써주세요.'}};
+if(!window.claude)setTimeout(()=>{if(!sample)naCoach()},0);getS();
 
 // ---- start with demo ----
 // ---- tabs ----
