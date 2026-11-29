@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 목소리 코치</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly vocal coach in a practice room: direct, warm, specific.
+   IDEA: the coach's marked-up practice sheet: your voice drawn over piano keys, red pen on the spots to fix.
+   PICTURE: large pitch trace over a piano-roll, notes as bars, off-pitch moments in coral.
+   COLOUR and TYPE: coral "on air" red header field, deep plum ink, sharp yellow note bars; Gothic A1.
+   LAYOUT: coral band with title+upload, full-width trace, score row, fixes | tone map, routine, coach, history. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170d1b);--ink:light-dark(#24142b,#f6eef7);--mut:light-dark(#6d5a74,#b9a6bf);
+--cor:#ff5a4e;--plum:#24142b;--yel:#ffcf3a;--line:light-dark(#eadfee,#33223a);--card:light-dark(#faf5fb,#21142a);--key:light-dark(#f3ecf5,#1d1123);--ok:light-dark(#24142b,#f6eef7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gothic A1",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--cor);color:var(--plum)}
+header .wrap>div:last-child{display:grid;gap:14px}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:end}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h2{font-size:26px;line-height:1.2;margin:0 0 14px;font-weight:800;text-wrap:balance}
+h3{font-size:17px;margin:0 0 6px}
+header p{margin:0;max-width:34em;font-size:17px}
+.drop{border:2px dashed var(--plum);border-radius:16px;padding:18px;display:grid;gap:10px;background:#ffffff26;text-align:center;cursor:pointer}
+.drop.on{background:#ffffff55}.drop b{font-size:17px}.drop small{font-size:13px}
+button,.btn{font:600 16px "Gothic A1",sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--plum);background:var(--plum);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:inherit;border-color:currentColor}
+button:focus-visible,.drop:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.status{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.tag{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--yel);color:var(--plum);font-weight:600}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--cor);width:0}
+.rec{display:grid;gap:8px;justify-items:start}.rec span{font-size:15px}
+.recb,.phone{font:800 18px "Gothic A1",sans-serif;min-height:56px;padding:0 26px;border-radius:999px;border:0;background:var(--plum);color:#fff;cursor:pointer;display:inline-flex;align-items:center}
+.recb.on{background:#fff;color:var(--cor)}.phone[hidden],.recb[hidden],.up[hidden]{display:none}
+.live{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:16px;align-items:center;padding:16px}
+.live[hidden],.trace[hidden]{display:none}
+.live .big{font-size:clamp(48px,8vw,80px);font-weight:800;line-height:1}.live .cent{font-size:17px;color:var(--mut)}
+.live canvas{width:100%;height:260px;display:block}
+@media(max-width:600px){.live{grid-template-columns:minmax(0,1fr)}}
+.trace{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+.trace canvas{display:block;height:min(52vh,440px);min-height:300px;cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.scores{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.sc{background:var(--card);border-radius:14px;padding:14px}.sc span{font-size:13px;color:var(--mut)}
+.sc b{display:block;font-size:clamp(28px,4vw,40px);line-height:1.1;font-weight:800}.sc.big{background:var(--plum);color:#fff}.sc.big span{color:#e7d6ec}
+.meter{height:8px;border-radius:4px;background:var(--line);margin-top:8px}.meter i{display:block;height:100%;border-radius:4px;background:var(--cor)}
+.sc.big .meter{background:#ffffff33}.sc.big .meter i{background:var(--yel)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.fix{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.fix .n{font-weight:800;font-size:20px;min-width:3.2em}.fix p{margin:0;font-size:15px}.fix small{color:var(--mut);white-space:nowrap}
+.fix button{min-height:40px;padding:0 14px;font-size:14px}
+.empty{color:var(--mut);font-size:15px}
+.tonebox{position:relative;aspect-ratio:1.25;max-height:340px;width:100%}.tonebox svg{position:absolute;inset:0;width:100%;height:100%}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.facts div{background:var(--card);border-radius:12px;padding:10px 12px}.facts span{font-size:13px;color:var(--mut);display:block}.facts b{font-size:17px}
+.tips{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;padding:0;margin:0;list-style:none}
+.tips li{background:var(--card);border-radius:14px;padding:16px}.tips li.good{background:light-dark(#fff6d6,#2c2410)}
+.tips p{margin:4px 0 0;font-size:15px}.tips em{font-style:normal;font-weight:600;color:var(--cor)}
+.coach{background:var(--plum);color:#f6eef7}.coach .out{white-space:pre-wrap;background:#ffffff12;border-radius:14px;padding:16px;min-height:80px;font-size:16px;margin:14px 0}
+.coach button{background:var(--yel);color:var(--plum);border-color:var(--yel)}
+.ask{display:flex;gap:10px;flex-wrap:wrap}.ask input{flex:1 1 240px;font:16px "Gothic A1",sans-serif;min-height:44px;border-radius:999px;border:0;padding:0 18px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mut)}details{margin-top:12px}
+@media(max-width:800px){header .wrap,.two{grid-template-columns:minmax(0,1fr)}.scores{grid-template-columns:repeat(2,minmax(0,1fr))}.sc.big{grid-column:1/-1}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em}}
+@media(prefers-reduced-motion:no-preference){.meter i,.bar i{transition:width .5s ease}}
+/* app layout: one screen, bottom tabs */
+.trace.grow[hidden],.live[hidden]{display:none!important}
+.warn{background:#ff5a4e;color:#fff;border-radius:12px;padding:10px 12px;font-size:15px;font-weight:600}
+.stat{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}.stat button{min-height:36px;padding:0 12px;font-size:14px}
+.recdot{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:22px;font-weight:800}.recdot i{width:14px;height:14px;border-radius:50%;background:#ff3b30;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.15}}
+.lvl{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin-bottom:8px}.lvl i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ecf6e,#ffcf3a 70%,#ff5a4e)}
+.recb.on,.sb.on{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 6px #ff5a4e55}}
+@media(prefers-reduced-motion:reduce){.recdot i,.recb.on,.sb.on{animation:none}}
+.slot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;padding:8px 10px;border-radius:14px}
+.slot.ref{background:light-dark(#fff6d6,#2c2410)}.slot.me{background:light-dark(#ffe9e6,#331816)}
+.chip{font-size:13px;font-weight:800;padding:3px 10px;border-radius:999px;justify-self:start}
+.ref .chip,#lwho.r{background:var(--yel);color:var(--plum)}.me .chip,#lwho{background:var(--cor);color:#fff}
+.sname{font-size:14px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot select{font:15px "Gothic A1",sans-serif;min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px;width:100%}
+.srow{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sb{min-height:44px!important;font-size:15px!important;padding:0 16px!important}
+.ref .sb:not(.up){background:var(--plum);color:#fff}
+#refTitle{flex:1 1 90px;min-height:44px;border-radius:999px;border:1px solid var(--line);padding:0 14px;font:15px "Gothic A1",sans-serif;background:var(--bg);color:var(--ink)}
+.fix .two{display:flex;flex-direction:column;gap:4px}
+
+html,body{height:100%}body{overflow:hidden}
+.app{height:100dvh;display:flex;flex-direction:column;max-width:1100px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:var(--cor);color:var(--plum)}
+.top h1{font-size:22px;margin:0;line-height:1.2}
+main{flex:1;min-height:0;position:relative}
+.pane{position:absolute;inset:0;display:none;flex-direction:column;gap:10px;padding:12px 16px}
+.pane.on{display:flex}.grow{flex:1;min-height:0}
+.recrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.recb,.phone{min-height:52px;font-size:17px;padding:0 22px;background:var(--cor);color:#fff}.recb.on{background:var(--plum);color:#fff}
+.up{display:inline-flex;align-items:center;min-height:52px;padding:0 18px;border-radius:999px;border:2px solid currentColor;font-weight:600;cursor:pointer}
+.pane .note{margin:0}.status{margin:0;display:block}
+.trace.grow{display:block;position:relative}.trace.grow canvas{position:absolute;top:0;left:0;height:100%;min-height:0}
+.live{flex:1;min-height:0}.live canvas{height:100%}
+.playrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.playrow .legend{margin:0 0 0 auto;gap:10px}
+.scores{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.sc{padding:10px}.sc b{font-size:28px}.sc.big{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}.sc.big span{grid-column:1/-1}.sc.big b{font-size:40px}
+.seg{display:flex;gap:6px}.seg button{min-height:40px;font-size:15px;background:transparent;color:inherit;border-color:var(--line)}.seg button.on{background:var(--plum);color:#fff;border-color:var(--plum)}
+.box{overflow-y:auto}.fix{padding:8px 0}
+table.mini{font-size:14px}
+.tonebox{aspect-ratio:auto;max-height:none}#toneTxt{margin:0;font-size:15px}.facts{margin:0}
+.tips{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;align-items:flex-start;padding:0}
+.tips li{flex:0 0 min(86%,420px);scroll-snap-align:start;overflow-y:auto}
+.tips h3{font-size:19px}.tips p{font-size:16px}
+.pane.coach{background:var(--plum);color:#f6eef7}.coach .out{overflow-y:auto;margin:0}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{background:transparent;color:var(--mut);border:0;border-radius:0;min-height:56px;font-size:15px;padding:0;border-top:3px solid transparent}
+.tabs button.on{color:var(--ink);border-top-color:var(--cor);font-weight:800}
+@media(max-width:600px){.scores{grid-template-columns:repeat(2,minmax(0,1fr))}.playrow .legend{display:none}.sc b{font-size:24px}.top h1{font-size:19px}}
+@media(max-height:620px){.tonebox{min-height:180px}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<div class="app">
+<header class="top"><h1>내 목소리 코치</h1><span class="tag" id="src">예시 결과 (합성 음성)</span></header>
+<main>
+<section class="pane on" id="p-rec" aria-label="녹음">
+ <div class="warn" id="warn" hidden></div>
+ <div class="slot ref"><span class="chip">원곡</span><select id="songs" aria-label="저장된 원곡"></select>
+  <div class="srow"><button class="sb" id="refRec">● 원곡 녹음</button><label class="phone sb" id="refPhone" hidden>원곡 녹음 파일 고르기<input type="file" accept="audio/*" capture="user" id="refCap" hidden></label>
+  <label class="up sb" tabindex="0" id="refUp">파일<input type="file" id="refFile" accept="audio/*,video/*" hidden></label><input id="refTitle" placeholder="곡 이름" aria-label="곡 이름"></div><div class="stat" id="refStat" hidden></div></div>
+ <div class="slot me"><span class="chip">내 노래</span><span class="sname" id="meName">예시 (합성 음성)</span>
+  <div class="srow"><button class="sb recb" id="recBtn">● 내 노래 녹음</button><label class="phone sb" id="phoneRec" hidden>내 노래 녹음 파일 고르기<input type="file" accept="audio/*" capture="user" id="cap" hidden></label>
+  <label class="up sb" id="drop" tabindex="0">파일<input type="file" id="file" accept="audio/*,video/*" hidden></label></div><div class="stat" id="meStat" hidden></div></div>
+ <p class="note" id="recNote">원곡은 곡마다 한 번만 녹음하면 저장돼요. 다음부터는 위에서 곡만 고르고 내 노래를 부르세요.</p>
+ <div class="status"><span id="msg" class="note"></span><div class="bar" id="pbar" hidden><i id="prog"></i></div></div>
+ <div class="trace live" id="live" hidden><div><div class="chip" id="lwho">내 노래</div><div class="recdot"><i></i><b id="ltime2">0:00</b></div><div class="lvl" aria-label="소리 크기"><i id="lvl"></i></div><div class="big" id="lnote">–</div><div class="cent" id="lcent">소리를 내보세요</div><div class="cent" id="ltime">0:00.0</div></div><canvas id="lcv"></canvas></div>
+ <div class="trace grow" id="tw"><canvas id="cv"></canvas></div>
+ <div class="playrow"><button id="play" disabled>▶ 처음부터 듣기</button><button class="ghost" id="stop" disabled>정지</button>
+  <span class="legend"><span><i style="background:var(--ok)"></i>정확</span><span><i style="background:var(--cor)"></i>벗어남</span><span><i style="background:var(--yel)"></i><span id="legY">목표 음</span></span></span></div>
+</section>
+<section class="pane" id="p-res" aria-label="결과">
+ <div class="scores" id="scores"></div>
+ <p class="note" id="cmpSum"></p>
+ <div class="seg"><button class="on" data-s="fixes">교정할 곳</button><button data-s="histw">내 기록</button></div>
+ <div class="grow box" id="fixes"></div>
+ <div class="grow box" id="histw" hidden><table class="mini"><thead><tr><th>날짜</th><th class="r">종합</th><th class="r">음정</th><th class="r">안정</th><th class="r">호흡</th><th class="r">톤</th></tr></thead><tbody id="hist"></tbody></table></div>
+</section>
+<section class="pane" id="p-tone" aria-label="톤">
+ <div class="tonebox grow"><svg id="tone"></svg></div><p id="toneTxt"></p><div class="facts" id="facts"></div>
+</section>
+<section class="pane" id="p-tips" aria-label="연습">
+ <h2>오늘의 연습 <span class="note" id="tipn"></span></h2>
+ <ul class="tips grow" id="tips"></ul>
+ <div class="playrow"><button class="ghost" id="tprev" aria-label="이전 카드">‹ 이전</button><button class="ghost" id="tnext" aria-label="다음 카드">다음 ›</button></div>
+</section>
+<section class="pane coach" id="p-coach" aria-label="코치">
+ <h2>Claude 코치</h2>
+ <div class="out grow" id="out">"코칭 받기"를 누르면 이번 녹음에 맞춘 피드백과 연습 계획을 말로 풀어드려요.</div>
+ <div class="ask"><button id="coachBtn">코칭 받기</button><input id="q" placeholder="더 묻기 (예: 고음에서 목이 조여요)" aria-label="추가 질문"><button id="qBtn" disabled>질문</button></div>
+ <p class="note" id="coachNa" hidden>이 화면에서는 Claude 코치를 쓸 수 없어요. claude.ai 링크 버전에서 이용해 주세요.</p>
+</section>
+</main>
+<nav class="tabs" role="tablist">
+ <button class="on" data-p="p-rec">녹음</button><button data-p="p-res">결과</button><button data-p="p-tone">톤</button><button data-p="p-tips">연습</button><button data-p="p-coach">코치</button>
+</nav>
+</div>
+
+<script>
+// ---- Vocal analysis engine (pure functions, no DOM) ----
+const NOTE_KO=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const noteName=m=>{const r=Math.round(m);return NOTE_KO[((r%12)+12)%12]+(Math.floor(r/12)-1)};
+const median=a=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2};
+const mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
+const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
+const pct=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.max(0,Math.floor(p*(s.length-1))))]};
+const wrapC=c=>((c+50)%100+100)%100-50;
+
+function downsample(x,sr){
+  const f=Math.max(1,Math.round(sr/16000)),n=Math.floor(x.length/f),y=new Float32Array(n);
+  for(let i=0;i<n;i++){let s=0;for(let k=0;k<f;k++)s+=x[i*f+k];y[i]=s/f}
+  return{y,sr:sr/f};
+}
+
+function fft(re,im){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);
+    for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const k=i+j+len/2,tr=re[k]*cr-im[k]*ci,ti=re[k]*ci+im[k]*cr;
+      re[k]=re[i+j]-tr;im[k]=im[i+j]-ti;re[i+j]+=tr;im[i+j]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
+}
+
+// YIN on one frame. returns {f0, ap} (ap = aperiodicity 0..1)
+function yin(buf,off,W,sr,fmin,fmax,d){
+  const tmin=Math.floor(sr/fmax),tmax=Math.min(Math.ceil(sr/fmin),W-1);
+  d[0]=1;let run=0,best=-1;
+  for(let t=1;t<=tmax;t++){let s=0;for(let i=0;i<W-tmax;i++){const v=buf[off+i]-buf[off+i+t];s+=v*v}
+    run+=s;d[t]=run?s*t/run:1}
+  for(let t=tmin;t<=tmax;t++){if(d[t]<0.15){while(t+1<=tmax&&d[t+1]<d[t])t++;best=t;break}}
+  if(best<0){let m=1e9;for(let t=tmin;t<=tmax;t++)if(d[t]<m){m=d[t];best=t}}
+  const a=d[best-1]??d[best],b=d[best],c=d[best+1]??d[best],den=a-2*b+c;
+  const shift=den?0.5*(a-c)/den:0;
+  return{f0:sr/(best+Math.max(-1,Math.min(1,shift))),ap:Math.max(0,Math.min(1,b))};
+}
+
+// Step 1: frame-level tracking. Chunked so the UI can show progress.
+async function track(x,srIn,onProg){
+  const{y,sr}=downsample(x,srIn);
+  const W=Math.round(sr*0.04),hop=Math.round(sr*0.01),N=Math.floor((y.length-W-sr/60)/hop);
+  const d=new Float32Array(W),frames=[];
+  const NF=1024,re=new Float32Array(NF),im=new Float32Array(NF),win=new Float32Array(NF).map((_,i)=>0.5-0.5*Math.cos(2*Math.PI*i/(NF-1)));
+  for(let k=0;k<N;k++){
+    const off=k*hop;let e=0;for(let i=0;i<W;i++)e+=y[off+i]**2;
+    const db=10*Math.log10(e/W+1e-12);
+    const fr={t:off/sr+W/(2*sr),db,f0:0,ap:1};
+    if(db>-60){const r=yin(y,off,W,sr,70,1100,d);fr.f0=r.f0;fr.ap=r.ap;
+      if(k%3===0&&off+NF<=y.length){ // spectrum for timbre
+        for(let i=0;i<NF;i++){re[i]=y[off+i]*win[i];im[i]=0}fft(re,im);
+        const mag=new Float32Array(NF/2);for(let i=0;i<NF/2;i++)mag[i]=Math.hypot(re[i],im[i]);fr.spec=mag}}
+    frames.push(fr);
+    if(k%400===0){onProg&&onProg(k/N);await new Promise(r=>setTimeout(r,0))}
+  }
+  // voicing: loud enough relative to the recording, periodic enough
+  const loud=frames.map(f=>f.db).sort((a,b)=>b-a)[Math.floor(frames.length*0.05)]??-20;
+  for(const f of frames)f.v=f.f0>0&&f.ap<0.3&&f.db>loud-35;
+  // remove octave jumps: compare with local median
+  const mid=frames.map(f=>f.v?69+12*Math.log2(f.f0/440):NaN);
+  for(let i=0;i<frames.length;i++){if(!frames[i].v)continue;const w=[];
+    for(let j=Math.max(0,i-7);j<=Math.min(frames.length-1,i+7);j++)if(!isNaN(mid[j]))w.push(mid[j]);
+    const m=median(w);let v=mid[i];while(v-m>8)v-=12;while(m-v>8)v+=12;frames[i].m=v}
+  // isolated voiced blips -> unvoiced
+  for(let i=0;i<frames.length;i++)if(frames[i].v){let n=0;for(let j=i-3;j<=i+3;j++)if(frames[j]?.v)n++;if(n<4)frames[i].v=false}
+  return{frames,sr,hop:hop/sr,nf:NF};
+}
+
+// Step 2: notes = stable stretches of pitch
+function segment(fr){
+  const segs=[];let cur=null;
+  for(let i=0;i<fr.length;i++){const f=fr[i];
+    if(f.v&&cur&&Math.abs(f.m-fr[i-1].m)<0.35&&Math.abs(f.m-median(cur.ms.slice(-8)))<0.5){cur.ms.push(f.m);cur.i1=i}
+    else{if(cur&&cur.ms.length>=12)segs.push(cur);cur=f.v?{i0:i,i1:i,ms:[f.m]}:null}}
+  if(cur&&cur.ms.length>=12)segs.push(cur);
+  return segs;
+}
+
+function analyze(T){
+  const{frames:fr,hop,sr,nf}=T,V=fr.filter(f=>f.v);
+  if(V.length<50)return{ok:false};
+  const segs=segment(fr);
+  // global tuning offset (singer may be in a key between semitones)
+  let sx=0,sy=0;for(const s of segs){const c=(median(s.ms)%1)*2*Math.PI;sx+=Math.cos(c)*s.ms.length;sy+=Math.sin(c)*s.ms.length}
+  const tune=Math.atan2(sy,sx)/(2*Math.PI); // in semitones, -0.5..0.5
+  const notes=segs.map(s=>{
+    const skip=Math.min(8,Math.floor(s.ms.length*0.2)),body=s.ms.slice(skip),md=median(body);
+    const target=Math.round(md-tune),dev=Math.round((md-tune-target)*100);
+    // stability: jitter around a moving average (vibrato-friendly)
+    const ma=body.map((_,i)=>mean(body.slice(Math.max(0,i-12),i+13)));
+    const wobble=sd(body.map((v,i)=>(v-ma[i])*100));
+    const drift=Math.abs(ma[ma.length-1]-ma[0])*100;
+    // vibrato: oscillation 4..8 Hz around moving average
+    let vib=null;if(body.length*hop>=0.6){const r=body.map((v,i)=>v-ma[i]);let zc=0;for(let i=1;i<r.length;i++)if(r[i-1]<0!==r[i]<0)zc++;
+      const rate=zc/2/(r.length*hop),ext=sd(r)*100*1.41;if(rate>=4&&rate<=8&&ext>=15)vib={rate,ext}}
+    const scoop=Math.round((median(s.ms.slice(0,Math.max(3,skip/2)))-md)*100);
+    const dbs=[];for(let i=s.i0;i<=s.i1;i++)dbs.push(fr[i].db);
+    return{t0:fr[s.i0].t,t1:fr[s.i1].t,md,target,name:noteName(target),dev,wobble,drift,vib,scoop,db:mean(dbs)};
+  });
+  const ms=V.map(f=>f.m),lo=pct(ms,0.03),hi=pct(ms,0.97);
+  const okN=notes.filter(n=>Math.abs(n.dev)<=25).length,acc=notes.length?okN/notes.length:0;
+  const wob=median((notes.filter(n=>!n.vib).length>2?notes.filter(n=>!n.vib):notes).map(n=>n.wobble));
+  // high-note tendency: high notes flat/sharp compared with the rest
+  const sortedMd=notes.map(n=>n.md).sort((a,b)=>a-b),hiCut=sortedMd[Math.floor(sortedMd.length*0.75)]??99;
+  const hiDev=mean(notes.filter(n=>n.md>=hiCut).map(n=>n.dev)),loDev=mean(notes.filter(n=>n.md<hiCut).map(n=>n.dev));
+  // phrases (breath)
+  const phrases=[];let p0=null,gap=0;
+  for(const f of fr){if(f.v){if(p0===null)p0=f.t;gap=0;var last=f.t}else if(p0!==null&&(gap+=hop)>0.3){if(last-p0>0.4)phrases.push({t0:p0,t1:last});p0=null}}
+  if(p0!==null&&last-p0>0.4)phrases.push({t0:p0,t1:last});
+  // phrase-end fade/flat
+  let endFlat=0,endN=0;for(const ph of phrases){const ns=notes.filter(n=>n.t0>=ph.t0&&n.t1<=ph.t1+0.01);if(ns.length>=3){endN++;const e=ns[ns.length-1];if(e.dev<-20||e.drift>40)endFlat++}}
+  // timbre
+  const bin=sr/nf,tim=[];
+  for(const f of fr){if(!f.v||!f.spec)continue;const S=f.spec;let num=0,den=0,lowE=0,hiE=0;
+    for(let i=2;i<S.length;i++){const hz=i*bin,p=S[i]*S[i];num+=hz*p;den+=p;if(hz<2000)lowE+=p;else if(hz<4500)hiE+=p}
+    const pk=h=>{const c=Math.round(h*f.f0/bin);let m=0;for(let i=c-2;i<=c+2;i++)m=Math.max(m,S[i]||0);return m};
+    const h1=pk(1),h2=pk(2);
+    tim.push({m:f.m,cen:num/(den||1),ring:10*Math.log10((hiE+1e-12)/(lowE+1e-12)),h12:20*Math.log10((h1+1e-9)/(h2+1e-9)),ap:f.ap})}
+  const cen=median(tim.map(x=>x.cen)),ring=median(tim.map(x=>x.ring)),h12=median(tim.map(x=>x.h12)),air=median(V.map(f=>f.ap));
+  // tone axes 0..100
+  const clamp=v=>Math.max(0,Math.min(100,v));
+  const bright=clamp((ring+28)/22*100),breathy=clamp((h12+4)/16*60+air/0.25*40);
+  // tone across register
+  const tl=tim.filter(x=>x.m<median(ms)),th=tim.filter(x=>x.m>=median(ms));
+  const regShift=median(th.map(x=>x.ring))-median(tl.map(x=>x.ring));
+  // comfortable zone: 3-semitone bands with best accuracy+stability
+  const bands={};for(const n of notes){const b=Math.floor(n.target/3)*3;(bands[b]??=[]).push(n)}
+  const bandScore=Object.entries(bands).filter(([,a])=>a.length>=3).map(([b,a])=>({b:+b,n:a.length,s:mean(a.map(n=>Math.max(0,100-Math.abs(n.dev)*1.5-n.wobble)))}));
+  const vibN=notes.filter(n=>n.vib).length,scoopN=notes.filter(n=>n.scoop<-45).length;
+  const dbs=V.map(f=>f.db),dyn=pct(dbs,0.95)-pct(dbs,0.1);
+  const phLen=median(phrases.map(p=>p.t1-p.t0));
+  const scores={
+    pitch:Math.round(clamp(acc*100*0.7+clamp(100-mean(notes.map(n=>Math.abs(n.dev)))*2)*0.3)),
+    stable:Math.round(clamp(110-wob*4)),
+    breath:Math.round(clamp(40+phLen*10-(endN?endFlat/endN*40:0))),
+    tone:Math.round(clamp(100-Math.abs(regShift)*6-Math.max(0,breathy-70)*0.8))};
+  scores.all=Math.round(scores.pitch*0.4+scores.stable*0.25+scores.breath*0.15+scores.tone*0.2);
+  return{ok:true,dur:fr[fr.length-1].t,notes,phrases,tune,lo,hi,range:[noteName(lo),noteName(hi)],acc,wob,hiDev,loDev,
+    endFlat,endN,cen,ring,h12,air,bright,breathy,regShift,bandScore,vibN,scoopN,dyn,phLen,scores,
+    worst:[...notes].filter(n=>Math.abs(n.dev)>25).sort((a,b)=>Math.abs(b.dev)-Math.abs(a.dev)).slice(0,6)};
+}
+
+// synthetic demo singer: melody with vibrato, a few flat notes, some breath noise
+function synth(sr=16000,tr=0,wrong=-1){
+  const mel=[[60,.5],[62,.5],[64,.5],[65,.5],[67,1],[67,.6],[0,.35],[69,.5],[69,.5],[71,.5],[72,1.2],[0,.4],[72,.5],[71,.5],[69,.5],[67,1],[0,.35],[65,.5],[64,.5],[62,.5],[60,1.4]];
+  const offs=[0,8,-5,12,-10,0,0,0,6,-35,-30,0,-40,-12,4,-6,0,8,-4,35,-38]; // cents
+  let n=0;for(const[,d]of mel)n+=Math.round(d*sr);const x=new Float32Array(n);let i=0,ph=0,seed=7;
+  const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647-0.5);
+  mel.forEach(([m,d],k)=>{const L=Math.round(d*sr);
+    for(let j=0;j<L;j++,i++){if(!m){x[i]=rnd()*0.002;continue}const t=j/sr;
+      const scoop=k===4||k===14?-60*Math.exp(-t/0.06):0,vib=d>=1?28*Math.sin(2*Math.PI*5.5*t)*Math.min(1,t/0.3):0;
+      const jit=7*Math.sin(2*Math.PI*2.3*t+k)+5*Math.sin(2*Math.PI*3.7*t+2*k);const f=440*2**((m+tr+(k===wrong?-1:0)-69+(offs[k]+scoop+vib+jit)/100)/12);ph+=2*Math.PI*f/sr;
+      const env=Math.min(1,j/(0.03*sr))*Math.min(1,(L-j)/(0.05*sr))*(k===20?1-0.6*t/d:1);
+      let s=0;for(let h=1;h<=10;h++)s+=Math.sin(h*ph)/(h**1.15)*(h===3||h===4?1.4:1);
+      x[i]=env*(0.25*s+0.02*rnd())}});
+  return{x,sr};
+}
+// ---- Reference song: melody extraction from a mix + alignment ----
+// Predominant-melody estimate: harmonic summation on a whitened spectrum, then Viterbi smoothing.
+async function melodyFromMix(x,srIn,onProg){
+  const{y,sr}=downsample(x,srIn);
+  const NF=2048,hop=Math.round(sr*0.02),N=Math.floor((y.length-NF)/hop);
+  const re=new Float32Array(NF),im=new Float32Array(NF),win=new Float32Array(NF).map((_,i)=>0.5-0.5*Math.cos(2*Math.PI*i/(NF-1)));
+  const bin=sr/NF,C0=48,NC=Math.round((84-C0)*10)+1; // candidates C3..C6 in 10-cent steps
+  const kmax=Math.floor(5000/bin),cand=[];
+  for(let c=0;c<NC;c++)cand.push(440*2**((C0+c/10-69)/12)/bin);
+  const top=[],ener=[];
+  for(let k=0;k<N;k++){
+    const off=k*hop;let e=0;for(let i=0;i<NF;i++){const v=y[off+i];re[i]=v*win[i];im[i]=0;e+=v*v}fft(re,im);
+    const L=new Float32Array(kmax+2);for(let i=1;i<=kmax+1;i++)L[i]=Math.log(1+1000*Math.hypot(re[i],im[i]));
+    // whitening: subtract a moving average across frequency, keep peaks only
+    const W=new Float32Array(kmax+2);let acc=0;const R=12;for(let i=1;i<=kmax+1;i++){let s=0,n=0;for(let j=Math.max(1,i-R);j<=Math.min(kmax+1,i+R);j++){s+=L[j];n++}W[i]=Math.max(0,L[i]-s/n)}
+    const sal=new Float32Array(NC);
+    for(let c=0;c<NC;c++){let s=0;const b=cand[c];for(let h=1;h<=10;h++){const p=b*h;if(p>kmax)break;const i=Math.floor(p),fr=p-i;s+=(W[i]*(1-fr)+W[i+1]*fr)*0.84**(h-1)}sal[c]=s}
+    // keep the 4 strongest local peaks
+    const pk=[];for(let c=1;c<NC-1;c++)if(sal[c]>=sal[c-1]&&sal[c]>sal[c+1])pk.push(c);
+    pk.sort((a,b)=>sal[b]-sal[a]);top.push(pk.slice(0,4).map(c=>({m:C0+c/10,s:sal[c]})));ener.push(10*Math.log10(e/NF+1e-12));
+    if(k%150===0){onProg&&onProg(k/N);await new Promise(r=>setTimeout(r,0))}
+  }
+  // Viterbi over candidates (+ an "unvoiced" state)
+  const allS=top.flatMap(t=>t.map(p=>p.s)),sMed=median(allS)||1,loud=pct(ener,0.9);
+  let prev=[{m:NaN,cost:0,bp:-1}],bps=[];
+  for(let k=0;k<N;k++){
+    const st=[{m:NaN,obs:0.8+(ener[k]<loud-30?-0.6:0)},...top[k].map(p=>({m:p.m,obs:Math.max(0,1.6-p.s/sMed)}))];
+    const cur=st.map(s=>{let best=1e9,bp=0;prev.forEach((q,j)=>{let tr;if(isNaN(s.m)&&isNaN(q.m))tr=0;else if(isNaN(s.m)||isNaN(q.m))tr=0.6;else{const d=Math.abs(s.m-q.m);tr=d<0.6?d*0.3:0.5+d*0.08}
+      const c=q.cost+tr;if(c<best){best=c;bp=j}});return{m:s.m,cost:best+s.obs,bp}});
+    bps.push(cur.map(c=>c.bp));prev=cur.map(c=>({m:c.m,cost:c.cost}));bps[k].states=cur.map(c=>c.m);
+  }
+  let j=prev.reduce((b,c,i)=>c.cost<prev[b].cost?i:b,0);const ms=new Array(N);
+  for(let k=N-1;k>=0;k--){ms[k]=bps[k].states[j];j=bps[k][j]}
+  // drop very short voiced runs
+  for(let k=0;k<N;k++)if(!isNaN(ms[k])){let a=k;while(a<N&&!isNaN(ms[a]))a++;if(a-k<6)for(let i=k;i<a;i++)ms[i]=NaN;k=a}
+  return{hop:hop/sr,ms,dur:N*hop/sr};
+}
+// reference from a clean vocal: reuse the YIN tracker
+function melodyFromVocal(T){const step=2,ms=[];for(let i=0;i<T.frames.length;i+=step){const f=T.frames[i];ms.push(f.v?f.m:NaN)}return{hop:T.hop*step,ms,dur:T.frames.length*T.hop}}
+
+const w12=d=>((d%12)+18)%12-6; // octave-insensitive difference in semitones
+// subsequence DTW: user (query) can match any part of the reference
+function dtw(q,r,shift,band){
+  const M=q.length,N=r.length,INF=1e9;let prev=new Float32Array(N).fill(0),cur=new Float32Array(N);
+  const bp=new Uint8Array(M*N),cost=(a,b)=>isNaN(a)&&isNaN(b)?0:isNaN(a)||isNaN(b)?0.35:Math.min(Math.abs(w12(a-b-shift)),2)*0.5;
+  for(let i=0;i<M;i++){for(let j=0;j<N;j++){const c=cost(q[i],r[j]);
+      if(i===0){cur[j]=c;bp[j]=3;continue}
+      const a=prev[j],b=j?prev[j-1]:INF,d=j?cur[j-1]:INF;let m=b,k=0;if(a+0.05<m){m=a+0.05;k=1}if(d+0.05<m){m=d+0.05;k=2}
+      cur[j]=c+m;bp[i*N+j]=k}[prev,cur]=[cur,prev]}
+  let j=0;for(let k=1;k<N;k++)if(prev[k]<prev[j])j=k;const total=prev[j];
+  const path=new Int32Array(M).fill(-1);let i=M-1;
+  while(i>=0&&j>=0){if(path[i]<0)path[i]=j;const k=bp[i*N+j];if(k===3)break;if(k===0){i--;j--}else if(k===1)i--;else j--}
+  return{total:total/M,path};
+}
+const resample=(ms,hop,step)=>{const out=[],n=Math.floor(ms.length*hop/step);for(let o=0;o<n;o++){const a=Math.floor(o*step/hop),b=Math.max(a+1,Math.floor((o+1)*step/hop)),w=ms.slice(a,b).filter(v=>!isNaN(v));out.push(w.length>(b-a)/2?median(w):NaN)}return out};
+
+// compare the user's analysed take with the reference melody
+async function compareRef(T,R,ref,onProg){
+  const uMs=T.frames.map(f=>f.v?f.m:NaN);
+  const coarse=0.1,uq=resample(uMs,T.hop,coarse),rq=resample(ref.ms,ref.hop,coarse);
+  // find the key shift (octave-insensitive) with a coarse DTW per candidate
+  let best={total:1e9,shift:0};
+  for(let s=-6;s<6;s++){const r=dtw(uq,rq,s);if(r.total<best.total)best={...r,shift:s};onProg&&onProg((s+6)/14);await new Promise(r=>setTimeout(r,0))}
+  const fine=0.05,uf=resample(uMs,T.hop,fine),rf=resample(ref.ms,ref.hop,fine);
+  const D=dtw(uf,rf,best.shift);onProg&&onProg(1);
+  // smooth the warp: running median of the offset over ~3 s, so one wrong note can't pull the alignment onto a neighbouring note
+  {const P=D.path,off=[];for(let i=0;i<P.length;i++)if(P[i]>=0)off[i]=P[i]-i;const sm=new Int32Array(P.length).fill(-1);
+   for(let i=0;i<P.length;i++){if(P[i]<0)continue;const w=[];for(let k=Math.max(0,i-30);k<=Math.min(P.length-1,i+30);k++)if(off[k]!=null)w.push(off[k]);sm[i]=Math.max(0,Math.min(rf.length-1,i+Math.round(median(w))))}
+   for(let i=1;i<P.length;i++)if(sm[i]>=0&&sm[i-1]>=0&&sm[i]<sm[i-1])sm[i]=sm[i-1];D.path=sm}
+  const refAt=t=>{const i=Math.min(D.path.length-1,Math.max(0,Math.round(t/fine)));const j=D.path[i];return j<0?null:{tr:j*fine,m:rf[j]}};
+  // octave the user sings in relative to the reference
+  const oct=Math.round(median(uf.map((v,i)=>{const j=D.path[i];return isNaN(v)||j<0||isNaN(rf[j])?NaN:(v-rf[j]-best.shift)/12}).filter(v=>!isNaN(v)))||0);
+  // walk the reference melody note by note and see what the user sang at those moments
+  const rnotes=[];for(let j=0;j<rf.length;){if(isNaN(rf[j])){j++;continue}let k=j+1;const run=[rf[j]];while(k<rf.length&&!isNaN(rf[k])&&Math.abs(rf[k]-median(run.slice(-4)))<0.5){run.push(rf[k]);k++}
+    if(k-j>=4)rnotes.push({j0:j,j1:k-1,rm:median(run)});j=k}
+  const inv=new Map();D.path.forEach((j,i)=>{if(j>=0){if(!inv.has(j))inv.set(j,[]);inv.get(j).push(i)}});
+  const notes=[];for(const rn of rnotes){const is=[];for(let j=rn.j0;j<=rn.j1;j++)for(const i of inv.get(j)||[])is.push(i);if(!is.length)continue;
+    const core=is.slice(Math.floor(is.length*0.2)),us=core.map(i=>uf[i]).filter(v=>!isNaN(v));if(us.length<3||us.length<core.length*0.5)continue;
+    const um=median(us),refM=rn.rm+best.shift+oct*12,cdiff=Math.round(w12(um-rn.rm-best.shift)*100);
+    notes.push({t0:is[0]*fine,t1:is[is.length-1]*fine+fine,md:um,name:'',ref:refM,refName:noteName(refM),cdiff,tr0:rn.j0*fine,tr1:rn.j1*fine+fine})}
+  for(const n of notes)n.name=noteName(n.ref+Math.round(n.cdiff/100));
+  const cmp=notes.filter(n=>n.ref!=null);
+  const okN=cmp.filter(n=>Math.abs(n.cdiff)<=40).length;
+  const matched=uf.filter((v,i)=>!isNaN(v)&&D.path[i]>=0&&!isNaN(rf[D.path[i]])).length/Math.max(1,uf.filter(v=>!isNaN(v)).length);
+  const span=[D.path.find(j=>j>=0)*fine,Math.max(...D.path)*fine];
+  return{shift:best.shift,oct,notes,acc:cmp.length?okN/cmp.length:0,n:cmp.length,matched,span,quality:best.total,refAt,fine,
+    wrong:cmp.filter(n=>Math.abs(n.cdiff)>40).sort((a,b)=>Math.abs(b.cdiff)-Math.abs(a.cdiff)).slice(0,8)};
+}
+
+{
+const $=id=>document.getElementById(id);
+let ref=null,refBuf=null,refId='',C=null,recTarget='me',ac,buf,R,T,src0,playT0=0,playOff=0,raf,name='예시 (합성 음성)',chat=[],sample=null;
+const fmt=t=>{const m=Math.floor(t/60),s=(t%60).toFixed(1).padStart(4,'0');return m+':'+s};
+
+// ---- drawing the trace ----
+function draw(){
+  const cv=$('cv'),tw=$('tw');if(!R||!R.ok){return}
+  const vw=tw.clientWidth,W=Math.max(vw,Math.min(R.dur*(vw<600?45:90),24000)),H=cv.clientHeight||360,dpr=devicePixelRatio||1;
+  cv.style.width=W+'px';cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+    const probe=document.createElement('i');probe.style.cssText='position:absolute;background:var(--key)';document.body.appendChild(probe);const keyC=getComputedStyle(probe).backgroundColor;probe.remove();
+  const ink=getComputedStyle(document.body).color,mut=getComputedStyle($('msg')).color;
+  const lo=Math.floor(R.lo)-3,hi=Math.ceil(R.hi)+3,L=46,rh=(H-24)/(hi-lo),X=t=>L+(t/R.dur)*(W-L-12),Y=m=>8+(hi-m)*rh;
+  g.font='12px "Gothic A1",sans-serif';g.textBaseline='middle';
+  for(let m=lo;m<=hi;m++){const black=[1,3,6,8,10].includes(((m%12)+12)%12);
+    if(black){g.fillStyle=keyC;g.fillRect(L,Y(m)-rh/2,W-L,rh)}
+    if(rh>=13||!black){g.fillStyle=mut;g.fillText(noteName(m),6,Y(m))}}
+  g.strokeStyle=mut;g.globalAlpha=.25;for(let s=0;s<=R.dur;s+=R.dur>60?10:R.dur>20?5:1){g.beginPath();g.moveTo(X(s),8);g.lineTo(X(s),H-16);g.stroke()}g.globalAlpha=1;
+  g.fillStyle=mut;g.textBaseline='bottom';for(let s=0;s<=R.dur;s+=R.dur>60?10:R.dur>20?5:1)g.fillText(fmt(s).replace(/\.\d$/,''),X(s)+3,H-1);
+  if(C){g.strokeStyle='#ffcf3a';g.globalAlpha=.85;g.lineWidth=Math.max(5,rh*.55);g.lineCap='round';let p=null;
+    for(let t=0;t<=R.dur;t+=C.fine){const a=C.refAt(t),m=a&&!isNaN(a.m)?a.m+C.shift+C.oct*12:NaN;if(isNaN(m)||m<lo||m>hi){p=null;continue}if(p&&Math.abs(p.m-m)<3){g.beginPath();g.moveTo(X(p.t),Y(p.m));g.lineTo(X(t),Y(m));g.stroke()}p={t,m}}g.globalAlpha=1}
+  else for(const n of R.notes){g.fillStyle='#ffcf3a';g.globalAlpha=.55;const y=Y(n.target+R.tune);g.beginPath();g.roundRect(X(n.t0),y-rh*.32,Math.max(3,X(n.t1)-X(n.t0)),rh*.64,3);g.fill()}
+  g.globalAlpha=1;g.lineWidth=2.4;g.lineCap='round';
+  const bad=T.frames.map(()=>false);for(const n of (C?C.notes.filter(n=>Math.abs(n.cdiff)>40):R.notes.filter(n=>Math.abs(n.dev)>25)))for(const f of T.frames)if(f.t>=n.t0&&f.t<=n.t1)f._bad=true;
+  let prev=null;for(const f of T.frames){if(!f.v||f.m<lo||f.m>hi){prev=null;continue}
+    if(prev){g.strokeStyle=f._bad?'#ff5a4e':ink;g.beginPath();g.moveTo(X(prev.t),Y(prev.m));g.lineTo(X(f.t),Y(f.m));g.stroke()}prev=f}
+  for(const f of T.frames)delete f._bad;
+  draw.X=X;draw.L=L;draw.W=W;
+}
+const ro=new ResizeObserver(()=>draw());ro.observe($('tw'));
+$('cv').addEventListener('click',e=>{if(!R)return;const r=$('cv').getBoundingClientRect(),x=e.clientX-r.left;play(Math.max(0,(x-draw.L)/(draw.W-draw.L-12)*R.dur))});
+function playhead(){const cv=$('cv');let ph=$('ph');if(!ph){ph=document.createElement('div');ph.id='ph';ph.style.cssText='position:absolute;top:0;bottom:0;width:2px;background:#ff5a4e;pointer-events:none';$('tw').style.position='relative';$('tw').appendChild(ph)}
+  const t=playOff+(ac.currentTime-playT0);if(t>=R.dur||!src0){ph.remove();return}ph.style.left=draw.X(t)+'px';raf=requestAnimationFrame(playhead)}
+
+// ---- playback ----
+function play(from=0,to,b=buf){if(!b)return;stop();ac=ac||new AudioContext();ac.resume();
+  src0=ac.createBufferSource();src0.buffer=b;src0.connect(ac.destination);src0.start(0,from,to?to-from:undefined);playT0=ac.currentTime;playOff=from;
+  src0.onended=()=>{src0=null};$('stop').disabled=false;cancelAnimationFrame(raf);if(b===buf)playhead()}
+function stop(){if(src0){try{src0.stop()}catch{}src0=null}}
+$('play').onclick=()=>play(0);$('stop').onclick=stop;
+
+// ---- results ----
+const cents=d=>(d>0?'+':'')+d+'센트';
+function render(){
+  if(!R.ok){$('msg').textContent='목소리를 충분히 찾지 못했어요. 반주 없이, 조용한 곳에서 다시 녹음해 보세요.';return}
+  draw();const S={...R.scores};if(C){S.pitch=Math.round(C.acc*100);S.all=Math.round(S.pitch*0.4+S.stable*0.25+S.breath*0.15+S.tone*0.2)}
+  const box=(k,l,v,big)=>`<div class="sc${big?' big':''}"><span>${l}</span><b>${v}</b><div class="meter"><i style="width:${v}%"></i></div></div>`;
+  $('scores').innerHTML=box(0,'종합 점수',S.all,1)+box(0,C?'원곡 일치':'음정 정확도',S.pitch)+box(0,'음 안정성',S.stable)+box(0,'호흡·끝처리',S.breath)+box(0,'톤 일관성',S.tone);
+  // fixes
+  const gap=c=>{const s=Math.round(Math.abs(c)/100);return s===1?'반음':s===2?'한 음':s>2?s+'반음':Math.abs(c)+'센트'};
+  const list=C?C.wrong.map(n=>({t:n.t0,t1:n.t1,tr:n.tr0,tr1:n.tr1,n:n.refName,txt:`원곡은 ${n.refName}인데 ${gap(n.cdiff)} ${n.cdiff<0?'낮게':'높게'} 불렀어요.`})).sort((a,b)=>a.t-b.t):[...R.worst.map(n=>({t:n.t0,t1:n.t1,n:n.name,txt:`목표 음보다 ${Math.abs(n.dev)}센트 ${n.dev>0?'높게(샵)':'낮게(플랫)'} 불렀어요.`+(n.scoop<-45?' 음을 아래에서 끌어올리며 시작했어요.':'')})),
+   ...R.notes.filter(n=>!n.vib&&n.wobble>14&&Math.abs(n.dev)<=25).slice(0,3).map(n=>({t:n.t0,t1:n.t1,n:n.name,txt:`음높이가 ±${Math.round(n.wobble)}센트로 흔들렸어요. 숨을 일정하게 밀어주세요.`}))].sort((a,b)=>a.t-b.t);
+  $('fixes').innerHTML=list.length?list.map((f,i)=>`<div class="fix"><span class="n">${f.n}</span><p>${f.txt}<br><small>${fmt(f.t)}</small></p><span class="two"><button class="ghost" data-i="${i}">▶ 내 노래</button>${f.tr!=null&&refBuf?`<button class="ghost" data-r="${i}">▶ 원곡</button>`:''}</span></div>`).join(''):`<p class="empty">${C?'원곡과 크게 다른 음이 없어요. 아주 좋아요.':'25센트 넘게 벗어난 음이 없어요. 아주 좋아요.'}</p>`;
+  $('fixes').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.r!=null){const f=list[b.dataset.r];play(Math.max(0,f.tr-0.8),f.tr1+0.5,refBuf)}else{const f=list[b.dataset.i];play(Math.max(0,f.t-0.8),f.t1+0.5)}});
+  cmpLine();$('legY').textContent=C?'원곡 멜로디':'목표 음';
+  // tone map
+  const q=R.bright>=50?(R.breathy>=50?['맑고 가벼운 숨 톤','어쿠스틱, 인디, 시티팝처럼 가볍게 띄우는 곡에서 매력이 살아요.']:['또렷하고 밝은 톤','팝, 댄스, 록처럼 가사가 귀에 꽂혀야 하는 곡에 잘 맞아요.'])
+                     :(R.breathy>=50?['따뜻하고 부드러운 톤','잔잔한 발라드, 재즈, 어쿠스틱 발라드에서 감성이 잘 전달돼요.']:['깊고 단단한 톤','저음이 받쳐주는 발라드, R&B에서 무게감이 살아요.']);
+  const svg=$('tone'),w=svg.clientWidth||400,h=svg.clientHeight||320,px=18+R.bright/100*(w-36),py=18+R.breathy/100*(h-46);
+  svg.innerHTML=`<rect x="18" y="18" width="${w-36}" height="${h-46}" rx="14" style="fill:var(--card)"/><line x1="${w/2}" y1="18" x2="${w/2}" y2="${h-28}" style="stroke:var(--line)" stroke-width="2"/><line x1="18" y1="${(h-10)/2}" x2="${w-18}" y2="${(h-10)/2}" style="stroke:var(--line)" stroke-width="2"/>
+   <text x="30" y="40" font-size="13" style="fill:var(--mut)">깊고 단단함</text><text x="${w-30}" y="40" font-size="13" style="fill:var(--mut)" text-anchor="end">또렷하고 밝음</text>
+   <text x="30" y="${h-40}" font-size="13" style="fill:var(--mut)">따뜻하고 부드러움</text><text x="${w-30}" y="${h-40}" font-size="13" style="fill:var(--mut)" text-anchor="end">맑고 가벼움</text>
+   <text x="18" y="${h-6}" font-size="13" style="fill:var(--mut)">← 어두운 소리</text><text x="${w-18}" y="${h-6}" font-size="13" style="fill:var(--mut)" text-anchor="end">밝은 소리 →</text>
+   <circle cx="${px}" cy="${py}" r="26" fill="#ff5a4e" opacity=".18"/><circle cx="${px}" cy="${py}" r="11" fill="#ff5a4e" style="stroke:var(--bg)" stroke-width="3"/>`;
+  $('toneTxt').innerHTML=`<b>${q[0]}</b>에 가까워요. ${q[1]} 위아래는 선명함(위)과 숨 섞임(아래)이에요.`;
+  const best=[...R.bandScore].sort((a,b)=>b.s-a.s)[0];
+  const reg=R.regShift>6?'고음에서 날카로워짐':R.regShift<-6?'고음에서 얇아짐':'고르게 유지';
+  $('facts').innerHTML=[['내 음역 (이번 녹음)',R.range.join(' ~ ')],['가장 편한 음역',best?noteName(best.b)+' ~ '+noteName(best.b+2):'더 긴 녹음 필요'],['음역대별 톤',reg],['비브라토',R.vibN?`${R.vibN}번 (자연스러움)`:'거의 없음']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+  // tips
+  const tips=[],good=[];const nn=R.notes.length||1;
+  if(R.acc<0.75)tips.push(['음정 맞추기',`음의 ${Math.round((1-R.acc)*100)}%가 목표에서 25센트 넘게 벗어났어요.`,'피아노 앱으로 한 음을 듣고 "음~" 허밍으로 4초 따라 부르기, 5개 음 × 3번. 녹음해서 바로 비교해 보세요.']);else good.push(['음정 감각 좋음',`음의 ${Math.round(R.acc*100)}%를 정확하게 짚었어요.`]);
+  const tilt=R.hiDev-R.loDev;
+  if(tilt<-12)tips.push(['고음에서 음이 처져요',`높은 음이 다른 음보다 평균 ${Math.round(-tilt)}센트 낮아요.`,'립트릴(입술 떨기)로 낮은 음에서 높은 음까지 사이렌처럼 5번. 고음 직전에 숨을 미리 채우고, 소리를 위로 "올린다"보다 앞으로 "보낸다"고 생각하세요.']);
+  if(tilt>12)tips.push(['고음을 밀어붙여요',`높은 음이 평균 ${Math.round(tilt)}센트 높아요. 힘이 들어가는 신호예요.`,'고음 구간을 "응(ng)" 허밍으로 먼저 불러서 목에 힘 빼는 느낌을 익힌 뒤 가사로 바꿔 부르세요.']);
+  if(R.wob>9)tips.push(['소리가 흔들려요',`길게 끄는 음이 평균 ±${Math.round(R.wob)}센트 흔들려요.`,'편한 음 하나로 "아~" 8초 롱톤, 음량과 음높이를 그대로 유지하기. 5번 반복하고 그래프가 평평해지는지 보세요.']);else good.push(['안정적인 소리',`음 흔들림이 ±${Math.round(R.wob)}센트로 작아요.`]);
+  if(R.scoopN/nn>0.15)tips.push(['음을 아래서 끌어올려요',`${R.scoopN}개 음이 낮게 시작해서 미끄러지듯 올라갔어요.`,'스타카토로 "하! 하! 하!" 짧게 끊어서 음을 정확히 바로 찍는 연습. 습관이 되면 꾸밈으로 일부러 쓸 때만 쓰게 돼요.']);
+  if(R.endN&&R.endFlat/R.endN>0.3)tips.push(['프레이즈 끝이 처져요',`${R.endN}개 프레이즈 중 ${R.endFlat}개의 마지막 음이 떨어졌어요.`,'끝음까지 숨을 20% 남겨둔다고 생각하세요. 마지막 단어에서 배를 살짝 더 받쳐주는 연습을 해보세요.']);
+  if(R.phLen<2.2)tips.push(['숨이 짧아요',`한 숨에 평균 ${R.phLen.toFixed(1)}초 불렀어요.`,'코로 4초 들이마시고 "스~" 소리로 20초 이상 고르게 내쉬기 5번. 매일 2초씩 늘려보세요.']);
+  if(R.regShift>6)tips.push(['고음에서 톤이 날카로워져요','높은 음으로 갈수록 소리가 쨍해지며 톤이 달라져요.','"응(ng)" 허밍으로 낮은 음에서 높은 음까지 이어 부르며, 위로 갈수록 소리를 작고 가볍게. 믹스보이스의 기초예요.']);
+  if(R.regShift<-6)tips.push(['고음에서 소리가 얇아져요','높은 음에서 울림이 줄어 소리가 가늘어져요.','"냐-냐-냐" 5음 스케일로 고음에서도 앞니 쪽 울림을 유지하는 연습을 해보세요.']);
+  if(R.breathy>68)tips.push(['숨이 많이 섞여요','소리에 바람이 많아 발음과 음정이 흐려질 수 있어요.','"응" 허밍 후 "응-아"로 열어서 소리를 한 점에 모으기. 숨 톤은 매력이지만 고를 수 있게 만드는 게 목표예요.']);
+  if(R.breathy<22)tips.push(['소리가 눌려요','성대를 세게 붙여 소리가 단단하지만 쉽게 지칠 수 있어요.','하품하듯 목 안을 넓히고 "후~" 한숨 섞어 말하듯 노래하는 연습으로 힘을 빼보세요.']);
+  if(R.dyn<6)tips.push(['강약이 단조로워요',`음량 차이가 ${Math.round(R.dyn)}dB로 작아요.`,'같은 소절을 속삭이듯 한 번, 크게 한 번 불러보고, 후렴에서만 음량을 올려보세요.']);
+  if(R.vibN)good.push(['비브라토',`긴 음에서 자연스러운 떨림(${R.notes.find(n=>n.vib).vib.rate.toFixed(1)}회/초)이 나와요.`]);
+  $('tips').innerHTML=good.slice(0,2).map(([a,b])=>`<li class="good"><h3>${a}</h3><p>${b}</p></li>`).join('')+tips.slice(0,5).map(([a,b,c])=>`<li><h3>${a}</h3><p>${b}</p><p><em>연습:</em> ${c}</p></li>`).join('');
+  $('play').disabled=false;
+}
+function summary(){const r=R;return JSON.stringify({파일:name,길이초:+r.dur.toFixed(1),점수:r.scores,음역:r.range,가장편한음역대:[...r.bandScore].sort((a,b)=>b.s-a.s).slice(0,1).map(b=>noteName(b.b)+'~'+noteName(b.b+2)),
+  정확한음비율:+r.acc.toFixed(2),평균흔들림센트:+r.wob.toFixed(1),고음편차센트:Math.round(r.hiDev-r.loDev),끌어올린음수:r.scoopN,음수:r.notes.length,
+  프레이즈끝처짐:`${r.endFlat}/${r.endN}`,평균한숨길이초:+r.phLen.toFixed(1),음량폭dB:Math.round(r.dyn),비브라토음수:r.vibN,
+  톤:{밝기0to100:Math.round(r.bright),숨섞임0to100:Math.round(r.breathy),고음톤변화:+r.regShift.toFixed(1)},
+  크게벗어난음:r.worst.map(n=>({시간:fmt(n.t0),음:n.name,편차센트:n.dev,아래서끌어올림:n.scoop<-45})),
+  원곡비교:C?{곡:ref.name,원곡과일치한음비율:+C.acc.toFixed(2),비교한음수:C.n,키차이반음:C.shift,옥타브차이:C.oct,원곡과다른음:C.wrong.map(n=>({시간:fmt(n.t0),원곡음:n.refName,차이센트:n.cdiff}))}:'원곡 없음(가장 가까운 반음 기준 분석)'})}
+function saveHist(){try{const h=JSON.parse(localStorage.getItem('vc-hist')||'[]');h.unshift({d:new Date().toLocaleDateString('ko-KR'),f:name,s:R.scores,r:R.range.join('~')});localStorage.setItem('vc-hist',JSON.stringify(h.slice(0,30)))}catch{}showHist()}
+function showHist(){let h=[];try{h=JSON.parse(localStorage.getItem('vc-hist')||'[]')}catch{}
+  const tb=$('hist');tb.innerHTML='';if(!h.length){tb.innerHTML='<tr><td colspan="6" class="empty">아직 기록이 없어요. 내 녹음을 올리면 여기에 쌓여서 실력 변화를 볼 수 있어요.</td></tr>';return}
+  for(const x of h.slice(0,20)){const tr=document.createElement('tr');[x.d,x.s.all,x.s.pitch,x.s.stable,x.s.breath,x.s.tone].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i)td.className='r';tr.appendChild(td)});tb.appendChild(tr)}}
+
+async function run(x,sr,label,real){
+  $('pbar').hidden=false;$('msg').textContent='분석 중…';
+  T=await track(x,sr,p=>$('prog').style.width=Math.round(p*100)+'%');R=analyze(T);
+  $('prog').style.width='100%';setTimeout(()=>$('pbar').hidden=true,400);
+  $('src').textContent=label+(ref?' · 원곡 비교':'');$('msg').textContent=R.ok?`${fmt(R.dur)} 분석 완료 · 음 ${R.notes.length}개`:'';
+  C=null;if(R.ok&&ref)await doCompare(true);
+  render();chat=[];$('out').textContent='버튼을 누르면 코칭이 시작돼요.';$('qBtn').disabled=true;if(real&&R.ok)saveHist();
+}
+async function load(file){
+  try{$('msg').textContent='파일 여는 중…';ac=ac||new AudioContext();
+    const ab=await file.arrayBuffer();const b=await ac.decodeAudioData(ab);const max=Math.min(b.length,b.sampleRate*240);
+    const x=new Float32Array(max);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch);for(let i=0;i<max;i++)x[i]+=d[i]/b.numberOfChannels}
+    buf=b;name=file.name;$('meName').textContent=file.name;setStat('me',b.duration,b);await run(x,b.sampleRate,'내 녹음',true);
+  }catch(e){$('msg').textContent='이 파일은 열 수 없어요. mp3, m4a, wav 파일로 다시 시도해 보세요.'}}
+
+// ---- original song (reference) ----
+const SKEY='vc-songs';const songs=()=>{try{return JSON.parse(localStorage.getItem(SKEY)||'[]')}catch{return[]}};
+function saveSongs(a){try{localStorage.setItem(SKEY,JSON.stringify(a));return true}catch{return false}}
+function fillSongs(){const sel=$('songs'),a=songs();sel.innerHTML='';const o0=document.createElement('option');o0.value='';o0.textContent=a.length?'원곡 없이 분석':'저장된 원곡 없음';sel.appendChild(o0);
+  for(const x of a){const o=document.createElement('option');o.value=x.id;o.textContent=x.name;sel.appendChild(o)}sel.value=refId}
+function cmpLine(){const el=$('cmpSum');if(!C){el.textContent=ref?'원곡과 겹치는 부분을 찾지 못했어요. 같은 곡을 불렀는지 확인해 주세요.':'원곡을 넣으면 원곡과 다른 음을 구간별로 짚어드려요.';return}
+  const k=C.shift===0?'원곡과 같은 키':`원곡보다 ${Math.abs(C.shift)}키 ${C.shift<0?'낮게':'높게'}`,o=C.oct<0?' · 한 옥타브 아래':C.oct>0?' · 한 옥타브 위':'';
+  el.textContent=`원곡 "${ref.name}"과 비교 · 음 ${C.n}개 중 ${Math.round(C.acc*100)}% 일치 · ${k}${o}`+(C.shift||C.oct?' (음 이름은 내가 부른 키 기준)':'')}
+async function doCompare(quiet){C=null;if(!R||!R.ok||!ref)return;$('msg').textContent='원곡과 맞춰보는 중…';
+  const c=await compareRef(T,R,ref,p=>$('prog').style.width=Math.round(p*100)+'%');C=c.n>=3&&c.matched>0.4?c:null;
+  $('msg').textContent=C?`원곡과 비교 완료 · ${Math.round(C.acc*100)}% 일치`:'원곡과 겹치는 부분을 찾지 못했어요';if(!quiet){render();showTab('p-res')}}
+async function setRef(x,sr,label,b){$('pbar').hidden=false;$('msg').textContent='원곡 멜로디 뽑는 중…';
+  const r=await melodyFromMix(x,sr,p=>$('prog').style.width=Math.round(p*100)+'%');$('pbar').hidden=true;
+  const voiced=r.ms.filter(v=>!isNaN(v)).length;if(voiced<50){$('msg').textContent='원곡에서 멜로디를 찾지 못했어요. 소리를 더 크게 틀고 다시 녹음해 주세요.';return}
+  const nm=$('refTitle').value.trim()||label;$('refTitle').value='';
+  ref={id:'s'+Date.now(),name:nm,hop:r.hop,ms:r.ms,dur:r.dur};refId=ref.id;refBuf=b||null;
+  const a=songs().filter(s=>s.name!==nm);a.unshift({id:ref.id,name:nm,hop:r.hop,dur:r.dur,ms:r.ms.map(v=>isNaN(v)?null:Math.round(v*100)/100)});
+  const ok=saveSongs(a.slice(0,15));fillSongs();$('msg').textContent=ok?`원곡 "${nm}" 저장됨`:`원곡 "${nm}" 준비됨 (이 브라우저에는 저장 안 됨)`;
+  if(R&&R.ok&&buf&&name!=='예시 (합성 음성)'){await doCompare(false)}else{$('recNote').textContent=`원곡 "${nm}" 준비 완료. 이제 "내 노래 녹음"으로 불러보세요.`;C=null;render()}}
+$('songs').onchange=async e=>{refId=e.target.value;const x=songs().find(s=>s.id===refId);
+  ref=x?{...x,ms:x.ms.map(v=>v==null?NaN:v)}:null;refBuf=null;if(R&&R.ok){if(ref)await doCompare(false);else{C=null;render()}}$('src').textContent=($('src').textContent.split(' · ')[0])+(ref?' · 원곡 비교':'')};
+async function decode(file){ac=ac||new AudioContext();const b=await ac.decodeAudioData(await file.arrayBuffer());
+  const max=Math.min(b.length,b.sampleRate*360),x=new Float32Array(max);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch);for(let i=0;i<max;i++)x[i]+=d[i]/b.numberOfChannels}return{b,x}}
+async function loadRef(file){try{$('msg').textContent='원곡 파일 여는 중…';const{b,x}=await decode(file);setStat('ref',b.duration,b);await setRef(x,b.sampleRate,file.name.replace(/\.[^.]+$/,''),b)}catch(e){$('msg').textContent='이 파일은 열 수 없어요. mp3, m4a, wav 파일로 다시 시도해 보세요.'}}
+$('refFile').onchange=e=>e.target.files[0]&&loadRef(e.target.files[0]);$('refCap').onchange=e=>e.target.files[0]&&loadRef(e.target.files[0]);
+$('refUp').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('refFile').click()}};
+fillSongs();
+
+function setStat(which,sec,b){const el=$(which==='ref'?'refStat':'meStat');el.hidden=false;el.textContent='';
+  const t=document.createElement('span');t.textContent=`✓ ${which==='ref'?'원곡':'내 노래'} ${sec.toFixed(1)}초 녹음됨`;el.appendChild(t);
+  const p=document.createElement('button');p.className='ghost';p.textContent='▶ 들어보기';p.onclick=()=>play(0,undefined,b);el.appendChild(p)}
+// ---- recording ----
+let lastSound=0,stream,recNode,chunks=[],recOn=false,liveRaf,liveHist=[],recT0=0,rac;
+const canMic=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+const mobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
+const warn=t=>{$('warn').textContent=t;$('warn').hidden=!t};
+const policyBlocks=(()=>{try{const p=document.permissionsPolicy||document.featurePolicy;return p&&p.allowsFeature?!p.allowsFeature('microphone'):false}catch{return false}})();
+function micFail(why){$('recBtn').hidden=$('refRec').hidden=true;
+  warn(why||(mobile?'이 링크에서는 휴대폰 마이크를 쓸 수 없어요. 휴대폰 기본 녹음 앱(음성 메모, 녹음기)으로 먼저 녹음한 뒤, 아래 "녹음 파일 고르기"로 그 파일을 골라주세요.':'이 화면(claude.ai 링크)에서는 마이크가 막혀 있어서 녹음이 안 돼요. 컴퓨터에서는 "내 목소리 코치" 파일을 크롬으로 열면 녹음돼요. 여기서는 녹음 파일을 올려주세요.'));
+  if(mobile){$('phoneRec').hidden=$('refPhone').hidden=false;$('drop').hidden=$('refUp').hidden=true;$('recNote').textContent='원곡은 다른 기기로 틀어두고 녹음 앱으로 녹음하면 돼요. 한 번 고르면 곡 이름으로 저장돼요.'}
+  else $('recNote').textContent='휴대폰 음성메모로 녹음한 파일을 "파일" 버튼으로 올려도 돼요.'}
+if(!canMic||policyBlocks)micFail();
+$('cap').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+async function startRec(target){recTarget=target;const btn=$(target==='ref'?'refRec':'recBtn'),other=$(target==='ref'?'recBtn':'refRec');
+  warn('');try{stream=await Promise.race([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}),new Promise((_,r)=>setTimeout(()=>r({name:'Timeout'}),15000))])}
+  catch(e){if(e&&e.name==='NotAllowedError'&&!policyBlocks&&!self.frameElement&&window.top===window){warn('마이크 사용이 거부됐어요. 주소창 왼쪽 자물쇠 아이콘에서 마이크를 "허용"으로 바꾸고 다시 눌러주세요.');return}
+    if(e&&e.name==='NotFoundError'){warn('마이크를 찾지 못했어요. 마이크(또는 이어폰 마이크)가 연결돼 있는지 확인해 주세요.');return}micFail();return}
+  rac=new AudioContext();await rac.resume();const srcN=rac.createMediaStreamSource(stream);
+  recNode=rac.createScriptProcessor(4096,1,1);chunks=[];liveHist=[];
+  recNode.onaudioprocess=ev=>{if(recOn)chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)))};
+  const an=rac.createAnalyser();an.fftSize=2048;srcN.connect(an);srcN.connect(recNode);const mute=rac.createGain();mute.gain.value=0;recNode.connect(mute);mute.connect(rac.destination);
+  recOn=true;recT0=performance.now();lastSound=0;btn.textContent='■ 멈추기';btn.classList.add('on');other.disabled=true;$('lwho').textContent=target==='ref'?'원곡 녹음 중':'내 노래 녹음 중';$('lwho').className='chip'+(target==='ref'?' r':'');
+  $('recNote').textContent=target==='ref'?'원곡을 다른 기기 스피커로 크게 틀어주세요. 부르고 싶은 부분이 다 나오면 멈추세요.':'반주 없이 불러주세요. 이어폰으로 원곡을 들으며 불러도 돼요.';
+  $('live').hidden=false;$('tw').hidden=true;stop();
+  const td=new Float32Array(2048),sr=rac.sampleRate,f=Math.max(1,Math.round(sr/16000)),ds=new Float32Array(Math.floor(2048/f)),d=new Float32Array(ds.length);
+  const tick=()=>{if(!recOn)return;an.getFloatTimeDomainData(td);let e=0;for(let i=0;i<ds.length;i++){let s=0;for(let k=0;k<f;k++)s+=td[i*f+k];ds[i]=s/f;e+=ds[i]**2}
+    const db=10*Math.log10(e/ds.length+1e-12),t=(performance.now()-recT0)/1000;let m=NaN;
+    $('lvl').style.width=Math.max(0,Math.min(100,(db+60)/50*100))+'%';$('ltime2').textContent='녹음 중 '+fmt(t).replace(/\.\d$/,'');btn.textContent='■ 멈추기 '+fmt(t).replace(/\.\d$/,'');
+    if(db>-50)lastSound=t;if(t-lastSound>4)warn('소리가 거의 안 들어와요. 마이크가 켜져 있는지, 소리가 충분히 큰지 확인해 주세요.');else if($('warn').textContent.startsWith('소리가'))warn('');
+    if(db>-50){const r=yin(ds,0,Math.floor(ds.length*0.6),sr/f,70,1000,d);if(r.ap<0.25)m=69+12*Math.log2(r.f0/440)}
+    liveHist.push({t,m});while(liveHist.length&&liveHist[0].t<t-8)liveHist.shift();
+    $('ltime').textContent=fmt(t);
+    if(!isNaN(m)){const c=Math.round((m-Math.round(m))*100);$('lnote').textContent=noteName(m);$('lnote').style.color=Math.abs(c)>25?'#ff5a4e':'';$('lcent').textContent=Math.abs(c)<=10?'정확해요':c>0?`${c}센트 높아요`:`${-c}센트 낮아요`}
+    drawLive(t);liveRaf=requestAnimationFrame(tick)};tick();
+}
+function drawLive(t){const cv=$('lcv'),W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;if(!W)return;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+  const ms=liveHist.map(h=>h.m).filter(x=>!isNaN(x));const c=ms.length?median(ms.slice(-60)):60,lo=Math.round(c)-7,hi=Math.round(c)+7,rh=H/(hi-lo),Y=m=>(hi-m)*rh,X=tt=>W-(t-tt)/8*W;
+  const mut=getComputedStyle($('lcent')).color,ink=getComputedStyle(document.body).color;g.font='12px "Gothic A1",sans-serif';g.textBaseline='middle';
+  for(let m=lo;m<=hi;m++){g.fillStyle=mut;if([1,3,6,8,10].includes(((m%12)+12)%12)){g.globalAlpha=.08;g.fillRect(0,Y(m)-rh/2,W,rh)}g.globalAlpha=.8;g.fillText(noteName(m),4,Y(m))}
+  g.globalAlpha=1;g.lineWidth=3;g.lineCap='round';let p=null;
+  for(const h of liveHist){if(isNaN(h.m)){p=null;continue}if(p){g.strokeStyle=Math.abs(h.m-Math.round(h.m))>.25?'#ff5a4e':ink;g.beginPath();g.moveTo(X(p.t),Y(p.m));g.lineTo(X(h.t),Y(h.m));g.stroke()}p=h}}
+async function stopRec(){recOn=false;cancelAnimationFrame(liveRaf);try{recNode.disconnect()}catch{}stream.getTracks().forEach(t=>t.stop());
+  const n=chunks.reduce((a,c)=>a+c.length,0),x=new Float32Array(n);let o=0;for(const c of chunks){x.set(c,o);o+=c.length}
+  const sr=rac.sampleRate;rac.close();$('recBtn').textContent='● 내 노래 녹음';$('refRec').textContent='● 원곡 녹음';$('recBtn').classList.remove('on');$('refRec').classList.remove('on');$('recBtn').disabled=$('refRec').disabled=false;$('live').hidden=true;$('tw').hidden=false;
+  warn('');if(n<sr*2){warn('녹음이 너무 짧아요 ('+(n/sr).toFixed(1)+'초). 2초 이상 녹음해 주세요.');return}
+  ac=ac||new AudioContext();const nb=ac.createBuffer(1,n,sr);nb.copyToChannel(x,0);
+  setStat(recTarget,n/sr,nb);
+  if(recTarget==='ref'){await setRef(x,sr,'원곡 '+new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),nb);return}
+  $('recNote').textContent='분석 끝! 아래 "결과" 탭에서 점수와 교정할 곳을 보세요.';buf=nb;
+  name='녹음 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});$('meName').textContent=name;
+  await run(x.subarray(0,Math.min(n,sr*240)),sr,'내 녹음',true);setTimeout(draw,50)}
+$('recBtn').onclick=()=>recOn?stopRec():startRec('me');$('refRec').onclick=()=>recOn?stopRec():startRec('ref');
+$('file').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+const dz=$('drop');dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
+dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');const f=e.dataTransfer.files[0];f&&load(f)};
+
+// ---- Claude coach ----
+const SYS='너는 따뜻하지만 정확한 보컬 코치야. 아래는 학생 노래 녹음을 기계로 분석한 수치야(센트=반음의 1/100, 25센트 이내면 정확). 수치를 근거로 한국어로 코칭해줘. 형식: 1) 한 줄 총평 2) 잘한 점 2개 3) 가장 먼저 고칠 점 3개(각각 들리는 현상, 원인 추정, 구체 연습법과 횟수) 4) 이 학생의 톤 성향과 어울리는 곡 스타일, 톤을 살리는 방법 5) 이번 주 10분 연습 루틴. 마크다운 기호(#, *, **)는 쓰지 말고 줄바꿈과 번호만 써. 기계 분석의 한계(반주 섞임, 의도된 꾸밈)는 필요할 때만 한 줄로.';
+async function ask(msgs){$('coachBtn').disabled=$('qBtn').disabled=true;$('out').textContent='생각 중…';
+  try{const r=await sample(msgs,{onText:({text})=>$('out').textContent=text,cache:false});$('out').textContent=r.text;chat=[...msgs,{role:'assistant',content:r.text}]}
+  catch(e){$('out').textContent=e&&e.code==='rate_limited'?'요청이 많아요. 잠시 후 다시 눌러주세요.':e&&e.code==='not_granted'?'Claude 코치 사용이 허용되지 않았어요.':'코칭을 불러오지 못했어요. 다시 시도해 주세요.'}
+  $('coachBtn').disabled=false;$('qBtn').disabled=!chat.length}
+$('coachBtn').onclick=()=>R&&R.ok&&ask([{role:'user',content:SYS+'\n\n분석 결과:\n'+summary()}]);
+const qa=()=>{const v=$('q').value.trim();if(!v||!chat.length)return;$('q').value='';ask([...chat,{role:'user',content:v+'\n(같은 녹음 분석 결과를 바탕으로, 마크다운 기호 없이 답해줘)'}])};
+$('qBtn').onclick=qa;$('q').onkeydown=e=>{if(e.key==='Enter')qa()};
+const getS=async(n=0)=>{if(!window.claude){if(n<10)setTimeout(()=>getS(n+1),500);else naCoach();return}try{sample=await window.claude.use('sample')}catch{}if(!sample)naCoach()};const naCoach=()=>{$('coachNa').hidden=false;$('coachBtn').disabled=true;$('q').disabled=true};getS();
+
+// ---- start with demo ----
+// ---- tabs ----
+const tabBtns=[...document.querySelectorAll('.tabs button')];
+function showTab(id){tabBtns.forEach(b=>{const on=b.dataset.p===id;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);$(b.dataset.p).classList.toggle('on',on)});
+  if(id==='p-tone'&&R&&R.ok)render();if(id==='p-rec')requestAnimationFrame(draw);tipCount()}
+tabBtns.forEach(b=>{b.setAttribute('role','tab');b.onclick=()=>showTab(b.dataset.p)});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const i=tabBtns.findIndex(b=>b.classList.contains('on'));
+  if(e.key==='ArrowRight'&&!$('p-tips').classList.contains('on'))showTab(tabBtns[Math.min(4,i+1)].dataset.p);if(e.key==='ArrowLeft'&&!$('p-tips').classList.contains('on'))showTab(tabBtns[Math.max(0,i-1)].dataset.p)});
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.seg button').forEach(x=>{x.classList.toggle('on',x===b);$(x.dataset.s).hidden=x!==b})});
+const tipsEl=$('tips');function tipIdx(){const w=tipsEl.firstElementChild?.offsetWidth+12||1;return Math.round(tipsEl.scrollLeft/w)}
+function tipCount(){const n=tipsEl.children.length;$('tipn').textContent=n?`${Math.min(n,tipIdx()+1)} / ${n}`:''}
+const goTip=d=>{const c=tipsEl.children[Math.max(0,Math.min(tipsEl.children.length-1,tipIdx()+d))];c&&tipsEl.scrollTo({left:c.offsetLeft-tipsEl.offsetLeft,behavior:'smooth'})};
+$('tprev').onclick=()=>goTip(-1);$('tnext').onclick=()=>goTip(1);tipsEl.addEventListener('scroll',tipCount,{passive:true});
+document.addEventListener('keydown',e=>{if(!$('p-tips').classList.contains('on')||e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')goTip(1);if(e.key==='ArrowLeft')goTip(-1)});
+
+showHist();
+const D=synth(16000);
+(async()=>{try{ac=new AudioContext();buf=ac.createBuffer(1,D.x.length,D.sr);buf.copyToChannel(D.x,0)}catch{}await run(D.x,D.sr,'예시 결과 (합성 음성)',false)})();
+}
+</script></body></html>
