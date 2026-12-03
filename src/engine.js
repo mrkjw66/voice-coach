@@ -113,7 +113,7 @@ function analyze(T){
     for(let i=2;i<S.length;i++){const hz=i*bin,p=S[i]*S[i];num+=hz*p;den+=p;if(hz<2000)lowE+=p;else if(hz<4500)hiE+=p}
     const pk=h=>{const c=Math.round(h*f.f0/bin);let m=0;for(let i=c-2;i<=c+2;i++)m=Math.max(m,S[i]||0);return m};
     const h1=pk(1),h2=pk(2);
-    tim.push({m:f.m,cen:num/(den||1),ring:10*Math.log10((hiE+1e-12)/(lowE+1e-12)),h12:20*Math.log10((h1+1e-9)/(h2+1e-9)),ap:f.ap})}
+    tim.push({t:f.t,m:f.m,cen:num/(den||1),ring:10*Math.log10((hiE+1e-12)/(lowE+1e-12)),h12:20*Math.log10((h1+1e-9)/(h2+1e-9)),ap:f.ap})}
   const cen=median(tim.map(x=>x.cen)),ring=median(tim.map(x=>x.ring)),h12=median(tim.map(x=>x.h12)),air=median(V.map(f=>f.ap));
   // tone axes 0..100
   const clamp=v=>Math.max(0,Math.min(100,v));
@@ -133,7 +133,8 @@ function analyze(T){
     breath:Math.round(clamp(40+phLen*10-(endN?endFlat/endN*40:0))),
     tone:Math.round(clamp(100-Math.abs(regShift)*6-Math.max(0,breathy-70)*0.8))};
   scores.all=Math.round(scores.pitch*0.4+scores.stable*0.25+scores.breath*0.15+scores.tone*0.2);
-  return{ok:true,dur:fr[fr.length-1].t,notes,phrases,tune,lo,hi,range:[noteName(lo),noteName(hi)],acc,wob,hiDev,loDev,
+  const more=voiceDetails(fr,hop,notes,phrases,tim);
+  return{...more,ok:true,dur:fr[fr.length-1].t,notes,phrases,tune,lo,hi,range:[noteName(lo),noteName(hi)],acc,wob,hiDev,loDev,
     endFlat,endN,cen,ring,h12,air,bright,breathy,regShift,bandScore,vibN,scoopN,dyn,phLen,scores,
     worst:[...notes].filter(n=>Math.abs(n.dev)>25).sort((a,b)=>Math.abs(b.dev)-Math.abs(a.dev)).slice(0,6)};
 }
@@ -145,11 +146,40 @@ function synth(sr=16000,tr=0,wrong=-1){
   let n=0;for(const[,d]of mel)n+=Math.round(d*sr);const x=new Float32Array(n);let i=0,ph=0,seed=7;
   const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647-0.5);
   mel.forEach(([m,d],k)=>{const L=Math.round(d*sr);
-    for(let j=0;j<L;j++,i++){if(!m){x[i]=rnd()*0.002;continue}const t=j/sr;
+    for(let j=0;j<L;j++,i++){if(!m){x[i]=rnd()*(k===11&&j>0.08*sr&&j<0.32*sr?0.06:0.002);continue}const t=j/sr;
       const scoop=k===4||k===14?-60*Math.exp(-t/0.06):0,vib=d>=1?28*Math.sin(2*Math.PI*5.5*t)*Math.min(1,t/0.3):0;
       const jit=7*Math.sin(2*Math.PI*2.3*t+k)+5*Math.sin(2*Math.PI*3.7*t+2*k);const f=440*2**((m+tr+(k===wrong?-1:0)-69+(offs[k]+scoop+vib+jit)/100)/12);ph+=2*Math.PI*f/sr;
       const env=Math.min(1,j/(0.03*sr))*Math.min(1,(L-j)/(0.05*sr))*(k===20?1-0.6*t/d:1);
-      let s=0;for(let h=1;h<=10;h++)s+=Math.sin(h*ph)/(h**1.15)*(h===3||h===4?1.4:1);
+      const fal=k===9||k===10;let s=0;for(let h=1;h<=10;h++)s+=Math.sin(h*ph)/(h**(fal?2.6:1.15))*(!fal&&(h===3||h===4)?1.4:1);
       x[i]=env*(0.25*s+0.02*rnd())}});
   return{x,sr};
+}
+
+// ---- breath, register (falsetto/chest), vibrato and volume details ----
+function voiceDetails(fr,hop,notes,phrases,tim){
+  const lin=(xs,ys)=>{const n=xs.length,mx=mean(xs),my=mean(ys);let a=0,b=0;for(let i=0;i<n;i++){a+=(xs[i]-mx)*(ys[i]-my);b+=(xs[i]-mx)**2}return b?a/b:0};
+  // breath
+  const loud=pct(fr.filter(f=>f.v).map(f=>f.db),0.9);
+  const ph=phrases.map(p=>{const fs=fr.filter(f=>f.v&&f.t>=p.t0&&f.t<=p.t1);const d=p.t1-p.t0,cut=p.t0+d*0.7;
+    const head=fs.filter(f=>f.t<cut).map(f=>f.db),tail=fs.filter(f=>f.t>=cut).map(f=>f.db);
+    return{t0:p.t0,t1:p.t1,d,db:mean(fs.map(f=>f.db)),fade:tail.length>5&&head.length>5?mean(head)-mean(tail):0,slope:lin(fs.map(f=>f.t),fs.map(f=>f.db))}});
+  const breaths=[];for(let i=1;i<phrases.length;i++){const g0=phrases[i-1].t1,g1=phrases[i].t0;
+    const gf=fr.filter(f=>f.t>g0+0.03&&f.t<g1-0.03),noisy=gf.filter(f=>!f.v&&f.db>loud-32).length*hop;breaths.push({t:g0,gap:g1-g0,noisy:noisy>0.12})}
+  const fadeN=ph.filter(p=>p.fade>6).length,shortN=ph.filter(p=>p.d<1.5).length,noisyN=breaths.filter(b=>b.noisy).length;
+  // register per note from timbre frames inside it
+  const medRing=median(tim.map(x=>x.ring));
+  for(const n of notes){const ts=tim.filter(x=>x.t>=n.t0&&x.t<=n.t1);if(ts.length<3){n.reg=null;continue}
+    n.h12=median(ts.map(x=>x.h12));n.ringN=median(ts.map(x=>x.ring));n.reg=n.h12>=10&&n.ringN<medRing-3?'fal':'chest'}
+  const regN=notes.filter(n=>n.reg),fal=regN.filter(n=>n.reg==='fal'),chest=regN.filter(n=>n.reg==='chest');
+  const flips=[];for(let i=1;i<regN.length;i++){const a=regN[i-1],b=regN[i];if(b.t0-a.t1<0.25&&((a.reg==='chest'&&b.reg==='fal')||(a.reg==='fal'&&b.reg==='chest'))&&Math.abs(b.h12-a.h12)>7)flips.push({t:b.t0,from:a.reg,to:b.reg,a:a.name,b:b.name})}
+  const falFrom=fal.length?Math.min(...fal.map(n=>n.target)):null,chestTop=chest.length?Math.max(...chest.map(n=>n.target)):null;
+  // vibrato
+  const longN=notes.filter(n=>n.t1-n.t0>=0.8),vib=notes.filter(n=>n.vib);
+  const vRate=vib.length?median(vib.map(n=>n.vib.rate)):0,vExt=vib.length?median(vib.map(n=>n.vib.ext)):0;
+  const vKind=!vib.length?null:vRate>7?'fast':vRate<4.5?'slow':vExt>70?'wide':vExt<22?'narrow':'good';
+  // volume
+  const pdb=ph.map(p=>p.db),jumps=[];
+  for(const p of phrases){const fs=fr.filter(f=>f.v&&f.t>=p.t0&&f.t<=p.t1);for(let i=25;i<fs.length;i++)if(fs[i].db-fs[i-10].db>9&&fs.slice(i-25,i-10).every(f=>Math.abs(f.db-fs[i-10].db)<3)&&fs[i].t-fs[i-10].t<0.15&&Math.abs(fs[i].m-fs[i-10].m)<0.5&&fs.slice(i-10,i).every(f=>f.db>loud-25&&f.db>=fs[i-10].db-2)){jumps.push({t:fs[i].t});i+=50}}
+  return{ph,breaths,fadeN,shortN,noisyN,falN:fal.length,chestN:chest.length,mixN:regN.filter(n=>n.reg==='mix').length,regTotal:regN.length,flips,falFrom,chestTop,
+    longN:longN.length,vibRate:vRate,vibExt:vExt,vKind,phraseDbSpread:pdb.length>1?Math.max(...pdb)-Math.min(...pdb):0,jumps:jumps.slice(0,6)};
 }
